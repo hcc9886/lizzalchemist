@@ -11,7 +11,8 @@ import { DIAGNOSTIC_QUESTIONS, scoreDiagnostic } from './data/diagnostic.js';
 import { EXPERIMENTS, expById } from './experiments/index.js';
 import { renderNotebook } from './notebook.js';
 import { tutorReply, QUICK_TOPICS } from './tutor.js';
-import { CHEMICALS, CHEM_COUNT, chemById, chemSearch, ghsHTML } from './data/chemicals.js';
+import { CHEMICALS, CHEM_COUNT, chemById, chemSearch, ghsHTML, rarityHTML, hazardOverrideHTML, RARITY_META } from './data/chemicals.js';
+import { MORPH_BY_ID } from './data/morphs.js';
 import { APPARATUS_DEFS, APPARATUS_TREE } from './data/apparatus.js';
 import { hydrateChem, bulkHydrate } from './data/pubchem.js';
 import { makeQuiz5 } from './data/practice.js';
@@ -740,6 +741,7 @@ function viewExp(id) {
       ${returnStory ? `<a class="btn primary" href="#/story/${returnStory.id}">返回时代任务，核验证据 →</a>` : '<a class="btn ghost" href="#/lab">返回实验室列表</a>'}
     </div>`;
   e.render(view.querySelector('#exp-mount'), {
+    params,
     record(params, results) {
       store.addNotebookRecord({ exp: e.id, title: e.title, params, results });
       store.bumpDaily('exp');
@@ -1010,25 +1012,31 @@ function viewGlossary() {
 /* ---------- v3: 试剂库 / 练习场 ---------- */
 
 function viewChems() {
-  let q = '';
+  let q = '', rarity = 'all';
   const draw = () => {
-    const list = (q ? chemSearch(q) : Object.values(CHEMICALS));
+    const searched = q ? chemSearch(q) : Object.values(CHEMICALS);
+    const list = searched.filter(c => rarity === 'all' || (rarity === 'deep' ? c.deep_card : rarity === 'conceptual' ? c.conceptual : c.rarity === rarity));
     view.querySelector('#ch-body').innerHTML = list.length ? `<div class="grid g3">${list.map(c => `
       <div class="card chem-card"><a href="#/chem/${c.id}"><h3 style="font-size:16px">${c.name} <span class="muted" style="font-size:12px">${c.formula}</span></h3></a>
         <p class="muted" style="font-size:13px">${c.en}${c.alias.length ? ' · ' + c.alias.slice(0, 2).join('/') : ''}</p>
         <p style="font-size:13px">${(c.uses && c.uses[0]) || ''}</p>
-        <p>${c.ghs && c.ghs.pictos.length ? `<span class="badge red">GHS×${c.ghs.pictos.length}</span>` : '<span class="badge green">课堂安全品</span>'}
+        <p>${rarityHTML(c)} ${c.ghs && c.ghs.pictos.length ? `<span class="badge red">GHS×${c.ghs.pictos.length}</span>` : c.conceptual ? '' : '<span class="badge">未列 GHS</span>'}
         ${c.tags.slice(0, 3).map(t => `<span class="badge">${t}</span>`).join(' ')}</p>
       </div>`).join('')}</div>`
-      : '<p class="panel">没有匹配的试剂，换个关键词试试。</p>';
+      : '<p class="panel">没有匹配的试剂，换个关键词或稀有度试试。</p>';
   };
   view.innerHTML = `
     <div class="crumb"><a href="#/home">首页</a> / 试剂库</div>
     <h1>试剂库</h1>
-    <p class="muted">${CHEM_COUNT} 种常用化学品：CAS/SMILES/GHS 危象/储存与废液规范全收录；InChIKey 由 PubChem 自动补全（需联网，离线时显示本地数据）。</p>
-    <div class="chem-search"><input id="ch-q" type="search" placeholder="搜索：名称 / 英文 / 化学式 / 别名…" autocomplete="off"></div>
+    <p class="muted">${CHEM_COUNT} 种化学品：CAS/SMILES/GHS 危象/储存与废液规范，以及稀有元素、历史化合物与概念模型的深度档案；InChIKey 由 PubChem 自动补全（需联网，离线时显示本地数据）。</p>
+    <div class="chem-filters"><input id="ch-q" type="search" placeholder="搜索：名称 / 英文 / 化学式 / 别名 / 历史 / 异常性质…" autocomplete="off">
+      <select id="ch-rarity" aria-label="按稀有度筛选">
+        <option value="all">全部稀有度</option><option value="deep">深度档案</option>
+        ${Object.entries(RARITY_META).filter(([id]) => id !== 'common').map(([id, meta]) => `<option value="${id}">${meta.label}</option>`).join('')}
+      </select></div>
     <div id="ch-body"></div>`;
   view.querySelector('#ch-q').addEventListener('input', e => { q = e.target.value.trim(); draw(); });
+  view.querySelector('#ch-rarity').addEventListener('change', e => { rarity = e.target.value; draw(); });
   draw();
   bulkHydrate(CHEMICALS); // 错峰后台回填，静默降级
 }
@@ -1039,6 +1047,7 @@ function viewChemDetail(id) {
   store.seeCodex('chem:' + id);
   const nSeen = Object.keys(store.state.codexSeen).filter(k => k.startsWith('chem:')).length;
   if (nSeen >= 20) achieve('codex_chem');
+  const evidenceLabels = { established: '已确立的化学知识', 'high-pressure': '高压相证据', 'gas-phase': '气相/天体化学证据', limited: '证据有限的概念条目' };
   const props = Object.entries({
     密度: c.props.density, 熔点: c.props.mp, 沸点: c.props.bp,
     溶解性: c.props.solubility, pH: c.props.ph,
@@ -1047,7 +1056,7 @@ function viewChemDetail(id) {
   }).map(([k, v]) => `<tr><th>${k}</th><td>${v === undefined ? '—' : v}</td></tr>`).join('');
   view.innerHTML = `
     <div class="crumb"><a href="#/home">首页</a> / <a href="#/chems">试剂库</a> / ${c.name}</div>
-    <div class="lesson-head"><h1>${c.name}</h1><span class="badge gold">${c.formula}</span><span class="badge">L${c.grade_level}+</span>
+    <div class="lesson-head"><h1>${c.name}</h1><span class="badge gold">${c.formula}</span>${rarityHTML(c)}<span class="badge">L${c.grade_level}+</span>
       ${c.tags.map(t => `<span class="badge">${t}</span>`).join('')}</div>
     <p class="muted">${c.en}${c.alias.length ? ' · 别名：' + c.alias.join('、') : ''}</p>
     <div class="grid g2" style="margin:14px 0">
@@ -1065,13 +1074,20 @@ function viewChemDetail(id) {
     </div>
     <div class="card" style="margin-bottom:14px"><h3>⚠ GHS 危险性分类</h3>${ghsHTML(c)}
       <p class="muted" style="font-size:12px;margin-top:8px">教学红线：本站只讲解性质与防护，不提供任何危险操作配方。</p></div>
+    ${c.deep_card ? `<section class="card deep-card" style="margin-bottom:14px">
+      <div class="deep-card-head"><h3>深度档案 · ${(RARITY_META[c.rarity] || RARITY_META.common).label}</h3><span class="badge blue">${evidenceLabels[c.evidence_status] || evidenceLabels.established}</span></div>
+      <div class="deep-grid"><p><b>历史背景</b>${c.historical_context || '—'}</p><p><b>异常性质</b>${c.unusual_property || '—'}</p></div>
+      ${hazardOverrideHTML(c)}
+      ${c.references?.length ? `<p class="muted deep-refs"><b>知识依据：</b>${c.references.join('；')}</p>` : ''}
+      ${c.related_ids?.length ? `<p class="muted deep-refs"><b>关联条目：</b>${c.related_ids.filter(rid => CHEMICALS[rid]).map(rid => `<a href="#/chem/${rid}">${CHEMICALS[rid].name}</a>`).join(' · ')}</p>` : ''}
+    </section>` : ''}
     <div class="grid g2" style="margin-bottom:14px">
       <div class="card"><h3>用途与用量</h3><ul>${c.uses.map(x => `<li>${x}</li>`).join('')}</ul><p><b>典型用量</b>：${c.dosage || '—'}</p></div>
       <div class="card"><h3>储存 / 溢洒 / 废液</h3>
         <p><b>储存</b>：${c.storage || '—'}</p><p><b>溢洒处理</b>：${c.spill || '—'}</p><p><b>废液处理</b>：${c.waste || '—'}</p></div>
     </div>
     ${c.reactions.length ? `<div class="card" style="margin-bottom:14px"><h3>相关反应</h3><table class="stab-table">
-      <tr><th>方程式</th><th>备注</th></tr>${c.reactions.map(r => `<tr><td><code>${r.eq}</code></td><td>${r.note || ''}</td></tr>`).join('')}</table></div>` : ''}
+      <tr><th>方程式</th><th>备注</th></tr>${c.reactions.map(r => `<tr><td><code>${r.eq}</code></td><td>${r.note || ''}${MORPH_BY_ID[r.mechanism_id] ? `<br><a class="mechanism-link" href="#/exp/sandbox?morph=${encodeURIComponent(r.mechanism_id)}">查看原子重组 →</a>` : ''}</td></tr>`).join('')}</table></div>` : ''}
     ${c.teaching ? `<div class="safety"><h4>📌 教学要点</h4><p>${c.teaching}</p></div>` : ''}
     <div class="exp-actions" style="margin:24px 0"><a class="btn ghost" href="#/chems">← 返回试剂库</a></div>`;
   const onChem = e => {

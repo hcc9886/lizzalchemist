@@ -7,6 +7,8 @@ import {
   REAGENTS, WATER_INTO_ACID, addReagent as addContents, splitContents, mergeContents,
   safetyCheck, measureMixture, analyzeMixture
 } from '../engine/reactions.js';
+import { MORPH_REACTIONS, MORPH_BY_ID } from '../data/morphs.js';
+import { resolveEffectRules } from '../data/effect_rules.js';
 
 let cleanup = null;
 const VESSEL_KINDS = new Set(['beaker', 'test_tube', 'flask_conical', 'flask_round', 'grad_cyl', 'volumetric', 'sep_funnel']);
@@ -35,9 +37,11 @@ export default {
         { id: 'comp', name: '反应解释' }, { id: 'data', name: '数据记录' }, { id: 'safety', name: '安全' }
       ]
     });
+    const initialMorph = MORPH_BY_ID[ctx.params?.get('morph')] ? ctx.params.get('morph') : MORPH_REACTIONS[0].id;
     const state = {
       speed: 1, selected: null, discoveries: new Set(), events: [], inspect: null,
-      holoVessel: null, holoReaction: null, safety: null, uiClock: 0, simTime: 0
+      holoVessel: null, holoReaction: null, holoMode: 'particles', morphId: initialMorph,
+      holoPaused: false, safety: null, uiClock: 0, simTime: 0
     };
     let raf = null, lastT = 0, activeDrag = null;
 
@@ -46,6 +50,12 @@ export default {
         <div class="sandbox-toolbar">
           <div class="sandbox-toolgroup"><span class="tool-label">时间倍率</span>
             ${[1, 4, 10].map(v => `<button class="btn small ${v === 1 ? 'primary' : 'ghost'}" data-speed="${v}">${v}×</button>`).join('')}
+          </div>
+          <div class="sandbox-toolgroup"><span class="tool-label">微观演示</span>
+            <select class="morph-select" id="s-morph-select" aria-label="选择原子重组反应">
+              ${MORPH_REACTIONS.map(r => `<option value="${r.id}" ${r.id === state.morphId ? 'selected' : ''}>${r.title}</option>`).join('')}
+            </select>
+            <button class="btn small ghost" id="s-open-morph">原子重组</button>
           </div>
           <div class="sandbox-toolgroup"><span class="tool-label">镜头</span>
             <button class="btn small ghost" id="s-zoom-out" aria-label="缩小">−</button>
@@ -69,7 +79,14 @@ export default {
             <button class="btn small ghost" id="s-holo">粒子全息</button>
           </div>
           <div class="sandbox-holo" id="s-holo-panel" hidden>
-            <div class="holo-head"><b>微观透镜 · 粒子全息</b><button class="btn small ghost" id="s-holo-close">关闭</button></div>
+            <div class="holo-head"><b id="s-holo-title">微观透镜 · 粒子全息</b>
+              <div class="holo-controls">
+                <button class="btn small ghost" id="s-holo-particles" hidden>粒子全息</button>
+                <button class="btn small ghost" id="s-holo-pause" aria-pressed="false" hidden>暂停</button>
+                <button class="btn small ghost" id="s-holo-replay" hidden>重播</button>
+                <button class="btn small ghost" id="s-holo-close">关闭</button>
+              </div>
+            </div>
             <canvas id="s-holo-canvas" width="640" height="320"></canvas>
             <div class="holo-explanation" id="s-holo-text"></div>
           </div>
@@ -109,8 +126,11 @@ export default {
     const holo = createHologram($('s-holo-canvas'), () => {
       const it = state.holoVessel || state.selected;
       const data = it?.data?.sandbox;
+      const morphMode = state.holoMode === 'morph';
       return {
-        contents: data?.contents || [], reaction: state.holoReaction || data?.analysis?.reactions?.[0] || null,
+        contents: data?.contents || [],
+        reaction: morphMode ? null : state.holoReaction || data?.analysis?.reactions?.[0] || null,
+        morph: morphMode ? MORPH_BY_ID[state.morphId] : null,
         safety: state.safety ? WATER_INTO_ACID : null
       };
     });
@@ -173,10 +193,13 @@ export default {
       const m = analysis.measurement;
       const max = it.cap || it.liq?.max || it.def.capacities?.[0] || 100;
       const tinted = data.contents.map(c => REAGENTS[c.id]).find(r => r.color && r.id !== 'water');
+      const ruleFx = resolveEffectRules(analysis.effects.ruleIds, {
+        temperature: data.temp, gas: analysis.effects.gas, precipitate: analysis.effects.precip
+      });
       if (m.volume > 0) {
         it.liq = {
           ...(it.liq || {}), vol: m.volume, max,
-          color: (analysis.effects.color || tinted?.color || '#82b6e8') + 'b8',
+          color: (ruleFx.liquidColor || analysis.effects.color || tinted?.color || '#82b6e8') + 'b8',
           wave: it.liq?.wave || 0, vortex: it.liq?.vortex || 0
         };
       } else it.liq = null;
@@ -192,10 +215,10 @@ export default {
 
     function processAnalysis(it, result, added) {
       const data = it.data.sandbox;
-      const before = new Set((data.analysis?.reactions || []).map(r => r.equation));
+      const before = new Set((data.analysis?.reactions || []).map(r => r.id));
       data.analysis = result;
       data.lastAdded = added?.id || null;
-      const fresh = result.reactions.filter(r => !before.has(r.equation));
+      const fresh = result.reactions.filter(r => !before.has(r.id));
       for (const r of result.reactions) {
         if (r.effects.gas) ui.goal('g1');
         if (r.effects.precip) ui.goal('g2');
@@ -203,11 +226,14 @@ export default {
       }
       let discovered = false;
       for (const r of fresh) {
-        const key = r.equation;
+        const key = r.id;
         if (!state.discoveries.has(key)) {
           discovered = true;
           state.discoveries.add(key);
-          state.events.unshift({ title: r.title, equation: r.equation, vessel: labelOf(it) });
+          state.events.unshift({
+            id: r.id, title: r.title, equation: r.equation, vessel: labelOf(it),
+            mechanismId: r.mechanism_id || null, effectRuleIds: r.effect_rule_ids || [], at: state.simTime
+          });
           state.events = state.events.slice(0, 12);
           ui.eq(r.equation);
           ui.say(`<b>发现反应：${r.title}</b><br>${r.macro}`);
@@ -215,7 +241,7 @@ export default {
           achieve('sandbox_first');
         }
       }
-      if (discovered) showHologram(result.reactions[0], it);
+      if (discovered) showHologram(result.reactions[0], it, 'particles');
       else if (!$('s-holo-panel').hidden && state.holoVessel === it) showHologram(null, it);
       if (!fresh.length && result.reactions.length && added) ui.say('反应仍在继续。可以切换时间倍率，或打开粒子全息观察微观过程。');
       visualSync(it);
@@ -280,17 +306,52 @@ export default {
       updateUI();
     }
 
-    function showHologram(reaction = null, vessel = null) {
+    function syncHoloControls() {
+      const morphMode = state.holoMode === 'morph';
+      $('s-holo-title').textContent = morphMode ? '微观透镜 · 原子重组' : '微观透镜 · 粒子全息';
+      for (const id of ['s-holo-particles', 's-holo-pause', 's-holo-replay']) $(id).hidden = !morphMode;
+      $('s-holo-pause').textContent = state.holoPaused ? '继续' : '暂停';
+      $('s-holo-pause').setAttribute('aria-pressed', String(state.holoPaused));
+    }
+
+    function showHologram(reaction = null, vessel = null, mode = state.holoMode) {
+      state.holoMode = mode;
       state.holoVessel = vessel || state.selected;
-      state.holoReaction = reaction || state.holoVessel?.data?.sandbox?.analysis?.reactions?.[0] || null;
+      state.holoReaction = mode === 'particles'
+        ? reaction || state.holoVessel?.data?.sandbox?.analysis?.reactions?.[0] || null : null;
       $('s-holo-panel').hidden = false;
-      const r = state.holoReaction;
-      $('s-holo-text').innerHTML = r ? `
-        <div class="holo-equation">${r.equation}</div>
-        <div class="holo-grid"><p><b>宏观现象</b>${r.macro}</p><p><b>微观解释</b>${r.micro}</p>
-        <p><b>白话理解</b>${r.plain}</p><p><b>生成物</b>${r.products}</p></div>` :
-        '<p class="muted">当前容器尚未触发反应。全息层显示容器内主要物种；发现新反应后，这里会展示四段解释。</p>';
+      if (mode === 'morph') {
+        const morph = MORPH_BY_ID[state.morphId];
+        const rules = resolveEffectRules(morph.effect_rule_ids).rules.map(rule => rule.title).join('、') || '无附加特效';
+        $('s-holo-text').innerHTML = `
+          <div class="holo-equation">${morph.equation}</div>
+          <div class="holo-grid"><p><b>原子守恒</b>方程式两侧每种元素的原子数相等；动画只改变位置与连接关系。</p>
+          <p><b>氧化还原</b>${morph.redox?.summary || '—'}</p><p><b>白话理解</b>${morph.plain}</p>
+          <p><b>特效规则</b>${rules}</p></div>
+          <p class="holo-codex">关联图鉴：${morph.codex.map(id => `<a href="#/chem/${id}">${id}</a>`).join(' · ')}</p>
+          <p class="muted">${morph.safety}</p>`;
+      } else {
+        const r = state.holoReaction;
+        $('s-holo-text').innerHTML = r ? `
+          <div class="holo-equation">${r.equation}</div>
+          <div class="holo-grid"><p><b>宏观现象</b>${r.macro}</p><p><b>微观解释</b>${r.micro}</p>
+          <p><b>白话理解</b>${r.plain}</p><p><b>生成物</b>${r.products}</p></div>` :
+          '<p class="muted">当前容器尚未触发反应。全息层显示容器内主要物种；发现新反应后，这里会展示四段解释。</p>';
+      }
+      syncHoloControls();
       holo.show();
+    }
+
+    function showMorph() {
+      state.holoMode = 'morph'; state.holoPaused = false;
+      holo.setPaused(false); holo.reset();
+      showHologram(null, null, 'morph');
+    }
+
+    function setHoloPaused(value) {
+      state.holoPaused = !!value;
+      holo.setPaused(state.holoPaused);
+      syncHoloControls();
     }
 
     function hideHologram() { $('s-holo-panel').hidden = true; holo.hide(); }
@@ -312,6 +373,7 @@ export default {
       bench.fx.clear(); bench.resetCamera();
       state.discoveries.clear(); state.events = []; state.safety = null; state.selected = null;
       state.inspect = null; state.holoVessel = null; state.holoReaction = null;
+      state.holoMode = 'particles'; state.holoPaused = false; holo.setPaused(false);
       ui.resetGoals(); ui.lamp('green', '安全护栏已开启 · 红灯：拦截并演示后果');
       $('s-fuse').hidden = true;
       seed(); updateUI();
@@ -388,14 +450,24 @@ export default {
     $('s-dump').addEventListener('click', () => dump(state.selected));
     $('s-holo').addEventListener('click', () => $('s-holo-panel').hidden ? showHologram() : hideHologram());
     $('s-holo-close').addEventListener('click', hideHologram);
+    $('s-open-morph').addEventListener('click', showMorph);
+    $('s-morph-select').addEventListener('change', e => {
+      if (!MORPH_BY_ID[e.target.value]) return;
+      state.morphId = e.target.value;
+      if (state.holoMode === 'morph' && !$('s-holo-panel').hidden) showMorph();
+    });
+    $('s-holo-particles').addEventListener('click', () => showHologram(null, null, 'particles'));
+    $('s-holo-pause').addEventListener('click', () => setHoloPaused(!state.holoPaused));
+    $('s-holo-replay').addEventListener('click', () => { holo.reset(); setHoloPaused(false); });
     $('s-record').addEventListener('click', () => {
       const it = state.selected;
       if (!isVessel(it)) { ui.say('请先点击一个容器，再记录数据。'); return; }
       const data = it.data.sandbox, m = data.analysis.measurement;
+      const rules = resolveEffectRules(data.analysis.effects.ruleIds).rules.map(rule => rule.title).join('、') || '无';
       ctx.record({ 容器: labelOf(it), 试剂: data.contents.map(c => nameOf(c.id)).join(' + ') || '空', 时间倍率: state.speed + '×' }, {
         总体积: fmt(m.volume) + ' mL', 总质量: fmt(m.mass) + ' g', pH: data.contents.length ? m.ph.toFixed(2) : '—',
         温度: Math.round(data.temp) + ' ℃', 现象: data.analysis.reactions.map(r => r.title).join('、') || '无明显反应',
-        已发现反应: state.discoveries.size
+        特效规则: rules, 已发现反应: state.discoveries.size
       });
     });
     $('s-help').addEventListener('click', () => ui.say('试试：<b>大理石 + 稀盐酸</b>产气；<b>CuSO₄ + NaOH</b>生成蓝色沉淀；<b>紫甘蓝汁 + 酸/碱</b>变色。液体会守恒，危险加料会被拦截。'));
@@ -444,7 +516,8 @@ export default {
 
     function frame(t) {
       raf = requestAnimationFrame(frame);
-      const raw = Math.min(3, t - (lastT || t)); lastT = t;
+      const elapsedMs = Math.max(0, t - (lastT || t));
+      const raw = Math.min(3, elapsedMs); lastT = t;
       const dt = raw * state.speed;
       state.simTime += dt / 60;
       let hoverChanged = false;
@@ -454,8 +527,9 @@ export default {
       for (const it of bench.items) {
         if (!isVessel(it)) continue;
         const data = it.data.sandbox, fx = data.analysis.effects || {};
+        const ruleFx = resolveEffectRules(fx.ruleIds, { temperature: data.temp, gas: fx.gas, precipitate: fx.precip });
         if (data.safetyT > 0) {
-          data.safetyT = Math.max(0, data.safetyT - raw / 1000);
+          data.safetyT = Math.max(0, data.safetyT - elapsedMs / 1000);
           $('s-fuse-bar').style.width = ((1 - data.safetyT / 2.8) * 100) + '%';
           if (!data.safetyT) {
             state.safety = null; $('s-fuse').hidden = true;
@@ -468,13 +542,18 @@ export default {
         const hasLiquid = data.contents.some(c => REAGENTS[c.id].phase === 'liquid');
         const targetTemp = heating ? (hasLiquid ? 100 : 105) : 25 + (fx.heat || 0) * 1.8;
         data.temp += (targetTemp - data.temp) * Math.min(1, dt * .012);
-        if (it.liq) { it.liq.wave = heating || fx.rate ? 1 : .25; it.liq.vortex = fx.rate || 0; }
-        if (data.contents.length && fx.gas && Math.random() < Math.min(.95, (fx.rate || .3) * .22 * dt)) {
+        if (it.liq) {
+          it.liq.wave = heating || fx.rate ? 1 : .25; it.liq.vortex = fx.rate || 0;
+          if (ruleFx.liquidColor) it.liq.color = ruleFx.liquidColor + 'b8';
+        }
+        const bubbles = ruleFx.bubbles || (fx.gas ? { spawnScale: 1, gas: fx.gas } : null);
+        if (data.contents.length && bubbles && Math.random() < Math.min(.95, (fx.rate || .3) * .22 * dt * bubbles.spawnScale)) {
           bench.fx.emitBubble(it.x + (Math.random() - .5) * it.def.w * .45, it.y + it.def.h * .28,
             it.y + it.def.h * .02, 1.5 + Math.random() * 2.5);
         }
-        if (fx.precip && Math.random() < Math.min(.8, .08 * dt)) {
-          bench.fx.emitPrecip(it.x + (Math.random() - .5) * it.def.w * .5, it.y, it.y + it.def.h * .32, fx.precip);
+        const precipitate = ruleFx.precipitate || (fx.precip ? { settleSpeed: 1, color: fx.precip } : null);
+        if (precipitate && Math.random() < Math.min(.8, .08 * dt * precipitate.settleSpeed)) {
+          bench.fx.emitPrecip(it.x + (Math.random() - .5) * it.def.w * .5, it.y, it.y + it.def.h * .32, precipitate.color);
         }
         if ((fx.heat || heating) && Math.random() < Math.min(.8, .04 * dt)) {
           bench.fx.emitSmoke(it.x + (Math.random() - .5) * 18, it.y - it.def.h * .35, 'rgba(210,215,230,.28)');
@@ -493,7 +572,9 @@ export default {
       }
     }
 
-    seed(); updateUI(); frame(performance.now());
+    seed(); updateUI();
+    if (MORPH_BY_ID[ctx.params?.get('morph')]) showMorph();
+    frame(performance.now());
     cleanup = () => {
       cancelAnimationFrame(raf); raf = null;
       if (activeDrag) activeDrag();

@@ -1,3 +1,5 @@
+import { drawMorph } from './morph.js';
+
 export function drawHologram(g, snapshot = {}, t = 0) {
   const w = g.canvas.width, h = g.canvas.height, s = Math.min(w / 640, h / 320);
   const cx = w / 2, cy = h / 2;
@@ -14,13 +16,16 @@ export function drawHologram(g, snapshot = {}, t = 0) {
   g.beginPath(); g.ellipse(cx / s, 185, 235, 112, 0, 0, 7); g.stroke();
   g.beginPath(); g.ellipse(cx / s, 185, 185, 82, 0, 0, 7); g.stroke();
 
+  const morph = snapshot.morph;
   g.fillStyle = '#8fd8f4'; g.font = '600 12px ui-monospace, monospace';
-  g.fillText('PARTICLE HOLOGRAM / 教学示意', 22, 27);
+  g.fillText(morph ? 'ATOM MORPH / 原子重组' : 'PARTICLE HOLOGRAM / 教学示意', 22, 27);
   g.fillStyle = 'rgba(159,184,208,.65)'; g.font = '10px sans-serif';
-  g.fillText('粒子大小、数量与运动不代表真实比例', 22, 44);
+  g.fillText(morph ? '原子 ID 守恒 · 键与轨迹为定性模型' : '粒子大小、数量与运动不代表真实比例', 22, 44);
 
   const reaction = snapshot.reaction;
-  if (reaction) {
+  if (morph) {
+    drawMorph(g, morph, snapshot.morphProgress || 0);
+  } else if (reaction) {
     const ps = reaction.particles || [];
     const left = ps.filter(p => p.side !== 'products');
     const right = ps.filter(p => p.side === 'products');
@@ -117,7 +122,7 @@ function colorOf(id) {
 
 export function createHologram(canvas, getSnapshot) {
   const g = canvas.getContext('2d');
-  let raf = null, visible = false, observer = null;
+  let raf = null, visible = false, observer = null, elapsed = 0, lastFrame = null, paused = false;
   function resize() {
     const r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(320, Math.round(r.width * dpr));
@@ -126,16 +131,25 @@ export function createHologram(canvas, getSnapshot) {
   }
   function loop(t) {
     if (!visible) return;
-    resize(); drawHologram(g, getSnapshot(), t);
+    const delta = lastFrame === null ? 0 : Math.min(64, t - lastFrame);
+    lastFrame = t;
+    if (!paused) elapsed += delta;
+    resize();
+    const snapshot = getSnapshot();
+    const duration = snapshot.morph?.duration || 7200;
+    const progress = snapshot.morph ? (elapsed % (duration + 1400)) / duration : 0;
+    drawHologram(g, { ...snapshot, morphProgress: Math.min(1, progress) }, elapsed);
     raf = requestAnimationFrame(loop);
   }
   const api = {
     show() {
       if (visible) return;
-      visible = true; resize(); loop(performance.now());
+      visible = true; lastFrame = null; resize(); loop(performance.now());
     },
-    hide() { visible = false; cancelAnimationFrame(raf); raf = null; },
+    hide() { visible = false; cancelAnimationFrame(raf); raf = null; lastFrame = null; },
     toggle() { visible ? api.hide() : api.show(); },
+    setPaused(value) { paused = !!value; },
+    reset() { elapsed = 0; },
     destroy() {
       api.hide();
       if (observer) observer.disconnect();

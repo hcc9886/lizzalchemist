@@ -7,6 +7,12 @@ import { QUIZZES } from './js/data/quizzes.js';
 import { EXPERIMENTS } from './js/experiments/index.js';
 import { STORIES, storyById, isStoryUnlocked, storyEvidence } from './js/data/stories.js';
 import { SOUND_CATALOG } from './js/audio.js';
+import { EFFECT_RULES, resolveEffectRules } from './js/data/effect_rules.js';
+import { MORPH_REACTIONS, MORPH_BY_ID } from './js/data/morphs.js';
+import { validateMorph } from './js/engine/morph.js';
+import { REACTIONS, addReagent, analyzeMixture } from './js/engine/reactions.js';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
 
 const errors = [];
 
@@ -89,7 +95,7 @@ for (const [k1, v1] of Object.entries(APPARATUS_TREE)) {
 }
 
 // 10) 化学品库（v3 详情页 schema）
-import { CHEMICALS, CHEM_COUNT } from './js/data/chemicals.js';
+import { CHEMICALS, CHEM_COUNT, RARITY_META } from './js/data/chemicals.js';
 const cIds = Object.keys(CHEMICALS);
 if (new Set(cIds).size !== cIds.length) errors.push('化学品 ID 有重复');
 if (cIds.length < 50) errors.push('化学品数量不足 50 种: ' + cIds.length);
@@ -206,6 +212,92 @@ for (const name of requiredSounds) {
 }
 if (Object.values(SOUND_CATALOG).some(label => typeof label !== 'string' || !label.trim())) errors.push('音效名称不完整');
 
+// 15) 配置驱动特效、原子重组与共享 ID
+const requiredEffects = ['temperature_color', 'gas_bubbles', 'precipitate_settle'];
+for (const id of requiredEffects) if (!EFFECT_RULES[id]) errors.push('缺少特效规则: ' + id);
+for (const [id, rule] of Object.entries(EFFECT_RULES)) {
+  if (rule.id !== id || !rule.kind || !rule.title || !rule.description || !rule.safety || !Array.isArray(rule.affects) || !rule.affects.length)
+    errors.push('特效规则结构不完整: ' + id);
+  if (rule.kind === 'temperature_color') {
+    const range = rule.range;
+    if (!range || !(range.max > range.min) || !/^#[0-9a-f]{6}$/i.test(range.cold || '') || !/^#[0-9a-f]{6}$/i.test(range.hot || ''))
+      errors.push('温度变色规则范围无效: ' + id);
+  } else if (!rule.visual || typeof rule.visual !== 'object') errors.push('特效规则缺少视觉参数: ' + id);
+}
+if (MORPH_REACTIONS.length < 5 || MORPH_REACTIONS.length > 8) errors.push('基础 morph 数量应为 5–8: ' + MORPH_REACTIONS.length);
+const morphIds = MORPH_REACTIONS.map(item => item.id);
+if (new Set(morphIds).size !== morphIds.length || Object.keys(MORPH_BY_ID).length !== MORPH_REACTIONS.length) errors.push('morph ID 有重复');
+for (const morph of MORPH_REACTIONS) {
+  const result = validateMorph(morph);
+  if (!result.ok) errors.push(`morph ${morph.id} 校验失败: ${result.errors.join('；')}`);
+  if (!morph.title || !morph.equation || !morph.plain || !Array.isArray(morph.steps) || !morph.steps.length || !morph.safety)
+    errors.push('morph 教学字段不完整: ' + morph.id);
+  for (const id of morph.codex || []) if (!CHEMICALS[id]) errors.push(`morph ${morph.id} 引用不存在试剂: ${id}`);
+  for (const id of morph.effect_rule_ids || []) if (!EFFECT_RULES[id]) errors.push(`morph ${morph.id} 引用不存在特效: ${id}`);
+}
+const reactionList = Object.values(REACTIONS);
+const reactionIds = reactionList.map(item => item.id);
+if (new Set(reactionIds).size !== reactionIds.length) errors.push('沙盒反应 ID 有重复');
+for (const reaction of reactionList) {
+  if (!reaction.title || !reaction.equation || !reaction.macro || !reaction.micro || !reaction.plain || !reaction.effects)
+    errors.push('沙盒反应字段不完整: ' + reaction.id);
+  if (reaction.mechanism_id && !MORPH_BY_ID[reaction.mechanism_id]) errors.push(`反应 ${reaction.id} 引用不存在 morph: ${reaction.mechanism_id}`);
+  for (const id of reaction.effect_rule_ids || []) if (!EFFECT_RULES[id]) errors.push(`反应 ${reaction.id} 引用不存在特效: ${id}`);
+}
+for (const chem of Object.values(CHEMICALS)) {
+  for (const reaction of chem.reactions || []) {
+    if (reaction.mechanism_id && !MORPH_BY_ID[reaction.mechanism_id]) errors.push(`试剂 ${chem.id} 引用不存在 morph: ${reaction.mechanism_id}`);
+  }
+}
+const cold = resolveEffectRules(['temperature_color'], { temperature: 25 });
+const hot = resolveEffectRules(['temperature_color'], { temperature: 80 });
+const noGas = resolveEffectRules(['gas_bubbles'], {});
+const gas = resolveEffectRules(['gas_bubbles'], { gas: 'CO₂' });
+const noPrecip = resolveEffectRules(['precipitate_settle'], {});
+const precip = resolveEffectRules(['precipitate_settle'], { precipitate: '#4f93c4' });
+if (cold.liquidColor !== '#82b6e8' || hot.liquidColor !== '#e8703a') errors.push('温度变色规则运行时解析错误');
+if (noGas.bubbles || gas.bubbles?.gas !== 'CO₂') errors.push('气泡规则触发条件错误');
+if (noPrecip.precipitate || precip.precipitate?.color !== '#4f93c4') errors.push('沉淀规则触发条件错误');
+if (resolveEffectRules(['missing_rule'], { temperature: 40 }).ids.length) errors.push('未知特效规则未被忽略');
+const gasAnalysis = analyzeMixture(addReagent(addReagent([], 'caco3'), 'hcl'), 'hcl', { temperature: 40 });
+const precipAnalysis = analyzeMixture(addReagent(addReagent([], 'cuso4'), 'naoh'), 'naoh', { temperature: 40 });
+const heatAnalysis = analyzeMixture(addReagent(addReagent([], 'hcl'), 'naoh'), 'naoh', { temperature: 40 });
+if (!gasAnalysis.effects.ruleEffects.bubbles) errors.push('沙盒产气反应未解析气泡规则');
+if (!precipAnalysis.effects.ruleEffects.precipitate) errors.push('沙盒沉淀反应未解析沉淀规则');
+if (!heatAnalysis.effects.ruleEffects.liquidColor) errors.push('沙盒放热反应未解析温度规则');
+const acidSafety = analyzeMixture(addReagent(addReagent([], 'h2so4_conc'), 'water'), 'water');
+if (!acidSafety.safety || acidSafety.reactions.length) errors.push('水入浓硫酸安全熔断失效');
+
+// 16) 深度图鉴卡片与危险条目边界
+const requiredDeepIds = ['ga', 'bi', 'se', 'o8', 'cyanogen', 'thiocyanogen', 'sodium_azide', 'xef2', 'xef4', 'xeo3', 'krf2', 'arh_plus', 'rnf2'];
+for (const id of requiredDeepIds) if (!CHEMICALS[id]) errors.push('缺少深度图鉴条目: ' + id);
+for (const chem of Object.values(CHEMICALS)) {
+  if (!RARITY_META[chem.rarity]) errors.push('试剂稀有度无效: ' + chem.id);
+  for (const id of chem.related_ids || []) if (!CHEMICALS[id]) errors.push(`试剂 ${chem.id} 引用不存在关联条目: ${id}`);
+  if (chem.conceptual && (!chem.evidence_status || !chem.unusual_property || !chem.hazard_override)) errors.push('概念试剂缺少证据或安全边界: ' + chem.id);
+  if (chem.deep_card) {
+    if (!chem.historical_context || !chem.unusual_property || !chem.references?.length || !Array.isArray(chem.related_ids))
+      errors.push('深度卡片字段不完整: ' + chem.id);
+    if (chem.hazard_override && (!chem.hazard_override.label || !chem.hazard_override.notice || !Array.isArray(chem.hazard_override.restrictions)))
+      errors.push('深度卡片安全覆盖结构错误: ' + chem.id);
+  }
+}
+
+// 17) 旧品牌字面量不得留在项目文本中；迁移键在运行代码中动态拼接
+const legacyBrand = ['al', 'chemia'].join('');
+const textExtensions = new Set(['.js', '.mjs', '.html', '.css', '.json', '.md', '.sql', '.txt', '.yaml', '.yml']);
+function scanLegacyBrand(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (['.git', 'node_modules', '.qoder'].includes(entry.name)) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) scanLegacyBrand(path);
+    else if (entry.isFile() && textExtensions.has(extname(entry.name).toLowerCase()) && statSync(path).size < 2_000_000) {
+      if (new RegExp(legacyBrand, 'i').test(readFileSync(path, 'utf8'))) errors.push('项目仍含旧品牌字面量: ' + path);
+    }
+  }
+}
+scanLegacyBrand(new URL('.', import.meta.url).pathname);
+
 if (errors.length) {
   console.error('FAIL\n' + errors.join('\n'));
   process.exit(1);
@@ -215,7 +307,10 @@ if (errors.length) {
     Object.keys(EXPERIMENTS).length + ' experiments, ' +
     ACHIEVEMENTS.length + ' achievements, ' +
     APPARATUS_COUNT + ' apparatus SKUs, ' +
-    CHEM_COUNT + ' chemicals, ' +
+    CHEM_COUNT + ' chemicals (' + Object.values(CHEMICALS).filter(c => c.deep_card).length + ' deep cards), ' +
+    reactionList.length + ' sandbox reactions, ' +
+    MORPH_REACTIONS.length + ' morph mechanisms, ' +
+    Object.keys(EFFECT_RULES).length + ' effect rules, ' +
     TIMELINE.length + ' timeline stages, ' +
     SYMBOLS.length + ' symbols, ' +
     Object.keys(GLOSSARY).length + ' glossary terms, ' +

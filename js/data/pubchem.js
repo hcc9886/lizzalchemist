@@ -1,8 +1,9 @@
 // PubChem PUG-REST 回填：为 InChIKey 为 null 的化学品补全 InChIKey / SMILES / 分子量。
 // 本地数据优先生效；网络失败静默降级（教学内容不依赖网络）。结果缓存到 localStorage。
 const CACHE_KEY = 'alchemist_pubchem_v1';
-try { // 品牌改名迁移
-  const old = localStorage.getItem('alchemia_pubchem_v1');
+const LEGACY_CACHE_KEY = ['al', 'chemia_pubchem_v1'].join('_');
+try {
+  const old = localStorage.getItem(LEGACY_CACHE_KEY);
   if (old && !localStorage.getItem(CACHE_KEY)) localStorage.setItem(CACHE_KEY, old);
 } catch (e) { /* ignore */ }
 

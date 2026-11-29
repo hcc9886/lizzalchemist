@@ -356,6 +356,24 @@ mark{background:rgba(212,165,66,.3);color:var(--gold2);padding:0 2px;border-radi
 .chem-search input{width:100%;max-width:480px;padding:10px 16px;background:var(--panel);
   border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:14px;font-family:var(--sans)}
 .chem-search input:focus{outline:none;border-color:var(--gold)}
+.chem-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+.chem-filters input{flex:1;min-width:260px;max-width:620px;padding:10px 16px;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:14px;font-family:var(--sans)}
+.chem-filters select{min-height:42px;padding:8px 34px 8px 12px;border:1px solid var(--line);border-radius:12px;
+  color:var(--ink);background:#0a1222;font:13px var(--sans);cursor:pointer}
+.chem-filters input:focus,.chem-filters select:focus-visible{outline:none;border-color:var(--gold)}
+.deep-card{border-color:rgba(212,165,66,.34);background:linear-gradient(145deg,rgba(212,165,66,.07),var(--panel))}
+.deep-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.deep-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.deep-grid p{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(7,12,24,.35);line-height:1.7}
+.deep-grid b{display:block;color:var(--gold2);font-size:12px;margin-bottom:4px}
+.hazard-override{margin-top:12px;padding:12px 14px;border:1px solid rgba(239,68,68,.4);border-radius:10px;background:rgba(110,24,31,.18);color:#f0b5a8}
+.hazard-override b{display:block;margin-bottom:4px}
+.hazard-override p,.hazard-override ul{margin:0;font-size:12.5px;line-height:1.7}
+.hazard-override ul{padding-left:18px}
+.deep-refs{margin:10px 0 0;font-size:12px;line-height:1.7}
+.deep-refs a{color:var(--cyan);text-decoration:none}
+@media(max-width:600px){.chem-filters input{min-width:100%;max-width:none}.chem-filters select{width:100%}.deep-grid{grid-template-columns:1fr}}
 .grid.g3{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .app-card{opacity:.55;cursor:pointer;transition:opacity .25s}
 .app-card.unlocked{opacity:1;border-color:rgba(212,165,66,.55)}
@@ -500,6 +518,14 @@ i.acct-dot.busy{background:var(--gold2);animation:pulseGlow 1.2s infinite}
   background:rgba(5,15,29,.94);backdrop-filter:blur(16px);box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 28px rgba(86,204,242,.14)}
 .holo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
 .holo-head b{color:var(--cyan);font-size:13px;letter-spacing:.5px}
+.holo-controls{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.morph-select{max-width:210px;min-height:32px;padding:4px 28px 4px 9px;border:1px solid var(--line);border-radius:8px;
+  color:var(--ink);background:#0a1222;font:12px var(--sans);cursor:pointer}
+.morph-select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.holo-codex{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.holo-codex a{color:var(--cyan);text-decoration:none}
+.holo-codex a:hover,.mechanism-link:hover{color:var(--gold2)}
+.mechanism-link{display:inline-block;margin-top:5px;color:var(--cyan);font-size:12px;text-decoration:none}
 .sandbox-holo canvas{width:100%;height:auto;border:1px solid rgba(86,204,242,.18);border-radius:10px;background:#071321}
 .holo-explanation{font-size:12.5px;color:var(--muted);line-height:1.65;padding:10px 3px 2px}
 .holo-equation{margin:0 0 9px;padding:8px 10px;border-left:3px solid var(--gold);border-radius:6px;
@@ -522,6 +548,9 @@ i.acct-dot.busy{background:var(--gold2);animation:pulseGlow 1.2s infinite}
   .sandbox-probes{bottom:auto;position:static;transform:none;width:auto;max-width:none;margin:10px}
   .sandbox-selection{position:static;transform:none;width:auto;max-width:none;margin:10px}
   .sandbox-holo{top:8px;right:8px;left:8px;width:auto;max-height:calc(100% - 80px);padding:9px}
+  .holo-head{align-items:flex-start;flex-direction:column}
+  .holo-controls{justify-content:flex-start}
+  .morph-select{max-width:100%;width:100%}
   .holo-grid{grid-template-columns:1fr}
   .sandbox-actions #s-record{margin-left:0;flex:1;justify-content:center}
 }

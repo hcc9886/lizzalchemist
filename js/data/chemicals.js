@@ -7,8 +7,29 @@ function C(o) {
     alias: [], smiles: null, inchikey: null, odor: '无气味',
     props: {}, ghs: { pictos: [], signal: '', h: [], p: [] },
     uses: [], dosage: '', reactions: [], storage: '', spill: '', waste: '',
-    teaching: '', grade_level: 1, tags: []
+    teaching: '', grade_level: 1, tags: [],
+    rarity: 'common', historical_context: '', unusual_property: '', hazard_override: null,
+    conceptual: false, evidence_status: 'established', deep_card: false, references: [], related_ids: []
   }, o);
+}
+
+export const RARITY_META = {
+  common: { label: '常见', className: '' },
+  uncommon: { label: '进阶', className: 'blue' },
+  rare: { label: '稀有', className: 'gold' },
+  historical: { label: '历史', className: 'gold' },
+  conceptual: { label: '概念模型', className: 'red' }
+};
+
+export function rarityHTML(c) {
+  const meta = RARITY_META[c.rarity] || RARITY_META.common;
+  return `<span class="badge ${meta.className}">${meta.label}</span>${c.conceptual ? '<span class="badge red">概念模型</span>' : ''}`;
+}
+
+export function hazardOverrideHTML(c) {
+  if (!c.hazard_override) return '';
+  return `<div class="hazard-override"><b>${c.hazard_override.label}</b><p>${c.hazard_override.notice}</p>
+    ${c.hazard_override.restrictions?.length ? `<ul>${c.hazard_override.restrictions.map(item => `<li>${item}</li>`).join('')}</ul>` : ''}</div>`;
 }
 
 const PICTOS = {
@@ -41,7 +62,7 @@ export const CHEMICALS = {
     ghs: { pictos: ['GHS04'], signal: '警告', h: ['H280：内含加压气体，受热可能爆炸'], p: ['P410+P403：防日晒，存放通风处'] },
     uses: ['供给呼吸', '助燃', '炼钢', '气焊'], dosage: '—',
     reactions: [
-      { eq: 'C + O₂ →(点燃) CO₂', note: '木炭在氧气中剧烈燃烧、发出白光；在空气中只是红热。' },
+      { eq: 'C + O₂ →(点燃) CO₂', note: '木炭在氧气中剧烈燃烧、发出白光；在空气中只是红热。', mechanism_id: 'combustion_carbon' },
       { eq: '3Fe + 2O₂ →(点燃) Fe₃O₄', note: '铁丝在纯氧中火星四射，生成黑色固体——集气瓶底要放少量水或沙。' },
       { eq: 'S + O₂ →(点燃) SO₂', note: '硫在氧气中发出明亮蓝紫色火焰。' }
     ],
@@ -57,7 +78,7 @@ export const CHEMICALS = {
     ghs: { pictos: ['GHS02', 'GHS04'], signal: '危险', h: ['H220：极易燃气体', 'H280：内含加压气体'], p: ['P210：远离热源/火花/明火'] },
     uses: ['清洁能源', '冶炼金属', '化工原料', '充探空气球'], dosage: '—',
     reactions: [
-      { eq: '2H₂ + O₂ →(点燃) 2H₂O', note: '点燃前必须验纯！不纯的氢气点燃可能爆炸。安静燃烧产生淡蓝色火焰。' },
+      { eq: '2H₂ + O₂ →(点燃) 2H₂O', note: '点燃前必须验纯！不纯的氢气点燃可能爆炸。安静燃烧产生淡蓝色火焰。', mechanism_id: 'combustion_hydrogen' },
       { eq: 'H₂ + CuO →(Δ) Cu + H₂O', note: '黑色氧化铜变红，管口出现水珠——氢气还原氧化铜。' }
     ],
     storage: '钢瓶，严禁烟火', spill: '—', waste: '—',
@@ -130,7 +151,7 @@ export const CHEMICALS = {
     ghs: { pictos: ['GHS02', 'GHS04'], signal: '危险', h: ['H220：极易燃气体', 'H280：内含加压气体'], p: ['P210：远离热源/火花/明火'] },
     uses: ['燃料', '化工原料（合成氨、甲醇）'], dosage: '—',
     reactions: [
-      { eq: 'CH₄ + 2O₂ →(点燃) CO₂ + 2H₂O', note: '明亮蓝色火焰；是天然气的完全燃烧。' }
+      { eq: 'CH₄ + 2O₂ →(点燃) CO₂ + 2H₂O', note: '明亮蓝色火焰；是天然气的完全燃烧。', mechanism_id: 'combustion_methane' }
     ],
     storage: '钢瓶/管道燃气，通风', spill: '关阀通风禁明火', waste: '—',
     teaching: '可燃气体点燃前都要验纯。最简式 CH₄ 是有机物里氢含量最高的，燃烧产物干净，是"清洁能源"。',
@@ -189,7 +210,8 @@ export const CHEMICALS = {
     uses: ['除铁锈', '实验室制 CO₂、H₂', '与碱中和', '检验碳酸盐'], dosage: '一般取 5–10 mL',
     reactions: [
       { eq: 'Fe₂O₃ + 6HCl → 2FeCl₃ + 3H₂O', note: '铁锈消失、溶液变黄——除锈原理。' },
-      { eq: 'CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑', note: '大理石表面冒气泡。' }
+      { eq: 'CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑', note: '大理石表面冒气泡。' },
+      { eq: 'Fe + 2HCl → FeCl₂ + H₂↑', note: '铁进入溶液形成 Fe²⁺，同时产生氢气。', mechanism_id: 'redox_fe_hcl' }
     ],
     storage: '玻璃瓶密封，阴凉处（挥发出 HCl 使瓶口结白雾）', spill: '大量撒碳酸钠中和后冲洗', waste: '用石灰乳中和后排放',
     teaching: '浓盐酸敞口放置会变稀（挥发出 HCl），溶质质量分数下降——"敞口变质"考题常客。',
@@ -375,7 +397,8 @@ export const CHEMICALS = {
     uses: ['检验水（白→蓝）', '配制波尔多液', '镀铜'], dosage: '数粒即可',
     reactions: [
       { eq: 'CuSO₄ + 5H₂O → CuSO₄·5H₂O', note: '白色粉末变蓝色晶体——检验有机物中含水的经典现象。' },
-      { eq: 'Fe + CuSO₄ → FeSO₄ + Cu', note: '"湿法炼铜"：铁钉表面覆盖红色铜，溶液蓝色变浅绿。' }
+      { eq: 'Fe + CuSO₄ → FeSO₄ + Cu', note: '"湿法炼铜"：铁钉表面覆盖红色铜，溶液蓝色变浅绿。', mechanism_id: 'redox_fe_cuso4' },
+      { eq: 'Zn + CuSO₄ → ZnSO₄ + Cu', note: '锌置换铜，溶液蓝色逐渐变浅。', mechanism_id: 'redox_zn_cuso4' }
     ],
     storage: '密封（防吸水）', spill: '回收，不可入下水道', waste: '重金属盐，统一回收处理',
     teaching: '无水硫酸铜是检验"水存在"的专属试剂（白→蓝）；它有毒，切勿用于食物演示。',
@@ -615,8 +638,8 @@ export const CHEMICALS = {
     props: { density: '7.87 g/cm³', mp: '1535 ℃', bp: '2750 ℃', solubility: '不溶于水', ph: '—', corrosive: false, volatile: false },
     uses: ['结构材料', '还原剂实验', '磁场应用'], dosage: '铁钉/铁粉少量',
     reactions: [
-      { eq: 'Fe + CuSO₄ → FeSO₄ + Cu', note: '铁钉上长出红色铜——湿法炼铜。' },
-      { eq: 'Fe + 2HCl → FeCl₂ + H₂↑', note: '产生气泡，溶液渐变浅绿。' }
+      { eq: 'Fe + CuSO₄ → FeSO₄ + Cu', note: '铁钉上长出红色铜——湿法炼铜。', mechanism_id: 'redox_fe_cuso4' },
+      { eq: 'Fe + 2HCl → FeCl₂ + H₂↑', note: '产生气泡，溶液渐变浅绿。', mechanism_id: 'redox_fe_hcl' }
     ],
     storage: '干燥防锈', spill: '回收', waste: '回收',
     teaching: '铁与稀盐酸/稀硫酸产生 Fe²⁺（浅绿色）不产 Fe³⁺（黄色）——价态控制考点。',
@@ -628,7 +651,10 @@ export const CHEMICALS = {
     appearance: '银白色金属', odor: '无气味',
     props: { density: '7.14 g/cm³', mp: '419.5 ℃', bp: '907 ℃', solubility: '不溶于水', ph: '—', corrosive: false, volatile: false },
     uses: ['实验室制 H₂', '原电池负极', '镀锌防锈', '干电池外壳'], dosage: '锌粒数粒',
-    reactions: [{ eq: 'Zn + H₂SO₄(稀) → ZnSO₄ + H₂↑', note: '锌粒表面冒气泡。' }],
+    reactions: [
+      { eq: 'Zn + H₂SO₄(稀) → ZnSO₄ + H₂↑', note: '锌粒表面冒气泡。' },
+      { eq: 'Zn + CuSO₄ → ZnSO₄ + Cu', note: '锌置换铜，可用于比较金属活动性。', mechanism_id: 'redox_zn_cuso4' }
+    ],
     storage: '干燥', spill: '回收', waste: '回收',
     teaching: '制 H₂ 选锌：速率适中（Mg 太快难控、Fe 太慢）。锌在活动性顺序中位于 H 前。',
     grade_level: 1, tags: ['金属', '制氢']
@@ -654,7 +680,7 @@ export const CHEMICALS = {
     props: { density: '1.74 g/cm³', mp: '649 ℃', bp: '1090 ℃', solubility: '不溶于水', ph: '—', corrosive: false, volatile: false },
     uses: ['照明弹/烟花', '轻合金（航空航天）', '还原剂'], dosage: '一小段镁条（打磨）',
     reactions: [
-      { eq: '2Mg + O₂ →(点燃) 2MgO', note: '剧烈燃烧，发出耀眼白光——绝不裸眼直视！' },
+      { eq: '2Mg + O₂ →(点燃) 2MgO', note: '剧烈燃烧，发出耀眼白光——绝不裸眼直视！', mechanism_id: 'combustion_magnesium' },
       { eq: 'Mg + 2HCl → MgCl₂ + H₂↑', note: '剧烈冒泡，是镁与酸反应速率快的教学演示。' }
     ],
     storage: '远离火源，砂纸打磨后立即使用', spill: '回收', waste: '回收',
@@ -1004,16 +1030,21 @@ export const CHEMICALS = {
     grade_level: 2, tags: ['盐', '有毒', '食品添加']
   }),
   kscn: C({
-    id: 'kscn', name: '硫氰化钾', en: 'Potassium thiocyanate', formula: 'KSCN', mw: 81.12, cas: '333-20-0',
+    id: 'kscn', name: '硫氰化钾', en: 'Potassium thiocyanate', formula: 'KSCN', mw: 97.18, cas: '333-20-0',
     smiles: '[K+].SC#N',
-    appearance: '白色晶体', odor: '无气味（微苦）',
+    appearance: '白色晶体', odor: '无气味（不应以味道辨识）',
     props: { density: '1.89 g/cm³', mp: '173 ℃', bp: '—（分解）', solubility: '易溶于水', ph: '6–7', corrosive: false, volatile: false },
-    ghs: { pictos: ['GHS07'], signal: '警告', h: ['H302：吞咽有害', 'H312：皮肤接触有害'], p: ['P264：操作后洗手'] },
-    uses: ['检验 Fe³⁺ 的灵敏试剂', 'blood-red 显色'], dosage: '几滴即可',
-    reactions: [{ eq: 'Fe³⁺ + 3SCN⁻ → Fe(SCN)₃（血红色）', note: '血红色络合物——中学最灵敏的离子检验之一，一滴就见色。' }],
-    storage: '密封', spill: '清扫', waste: '回收',
-    teaching: '加入 KSCN 溶液变血红色，就能断定溶液里有 Fe³⁺——"灵敏、专属"是优秀检验试剂的两个标准。',
-    grade_level: 2, tags: ['盐', '检验']
+    ghs: { pictos: ['GHS07', 'GHS09'], signal: '警告', h: ['H302：吞咽有害', 'H312：皮肤接触有害', 'H332：吸入有害', 'H412：对水生生物有害且长期持续'], p: ['P264：操作后洗手', 'P261：避免吸入', 'P273：避免释放到环境'] },
+    uses: ['检验 Fe³⁺ 的教学示例', '配位平衡与比色分析'], dosage: '教学虚拟模型',
+    reactions: [{ eq: 'Fe³⁺ + SCN⁻ ⇌ [FeSCN]²⁺（血红色）', note: '硫氰酸根与 Fe³⁺ 形成一系列配位平衡；血红色是配合物形成证据，不应简化为唯一固定组成的 Fe(SCN)₃。' }],
+    storage: '密封避光，远离酸与氧化剂', spill: '避免扬尘，由专业人员处理', waste: '按有害化学废物处理',
+    teaching: 'KSCN 变红不是“Fe³⁺ 消失”，而是它进入配位平衡。真实检验还受其他离子干扰；本站只用虚拟颜色说明配位与平衡，不提供现场实验配方。',
+    rarity: 'uncommon', historical_context: '硫氰酸盐是拟卤素化学与配位化学的交汇点；KSCN 因对 Fe³⁺ 的灵敏显色而成为经典分析试剂。',
+    unusual_property: 'SCN⁻ 是两可配位离子，可通过 S 或 N 原子配位；与 Fe³⁺ 的血红色配合物体现浓度、平衡与光吸收的共同作用。',
+    hazard_override: { label: '含硫氰酸基试剂，避免酸接触与随意混合', notice: '本品不是“看到红色就安全”的课堂玩具；酸、氧化剂及含金属废物均需专业管理。', restrictions: ['不提供真实检验配方与用量', '不与酸或未知化学品混合', '废液不得自行倒入下水道'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Potassium thiocyanate（CID 516872）', 'https://pubchem.ncbi.nlm.nih.gov/compound/Potassium-thiocyanate'],
+    related_ids: ['thiocyanogen', 'cyanogen', 'fecl3'], grade_level: 2, tags: ['盐', '拟卤素', '配位', '深度档案']
   }),
   alum: C({
     id: 'alum', name: '明矾', en: 'Alum (potassium alum)', alias: ['十二水硫酸铝钾'], formula: 'KAl(SO₄)₂·12H₂O', mw: 474.39, cas: '7784-24-9',
@@ -1331,6 +1362,241 @@ export const CHEMICALS = {
     storage: '密封避光防潮', spill: '—', waste: '—',
     teaching: '试纸要先润湿再检测气体——"湿"才能让 KI 溶解并反应。干燥的试纸对氯气无动于衷。',
     grade_level: 1, tags: ['检验', '试纸']
+  }),
+
+  /* ————— 深度档案：特殊单质、拟卤素与稀有气体化合物 ————— */
+  ga: C({
+    id: 'ga', name: '镓', en: 'Gallium', formula: 'Ga', mw: 69.72, cas: '7440-55-3',
+    smiles: '[Ga]',
+    appearance: '银白色金属；略高于室温即可熔化', odor: '无气味',
+    props: { density: '5.91 g/cm³', mp: '29.76 ℃', bp: '约 2400 ℃', solubility: '不溶于水', ph: '—', corrosive: true, volatile: false },
+    ghs: { pictos: ['GHS05'], signal: '危险', h: ['H314：造成严重皮肤灼伤和眼损伤'], p: ['P280：戴防护手套与护目镜', 'P305+P351+P338：入眼立即冲洗'] },
+    uses: ['半导体材料（GaN、GaAs）', '低熔点合金', '温度开关'], dosage: '—（仅虚拟演示）',
+    reactions: [
+      { eq: '4Ga + 3O₂ → 2Ga₂O₃', note: '表面氧化形成保护膜；氧化物是半导体与光学材料的重要组成。' },
+      { eq: '2Ga + 6H⁺ → 2Ga³⁺ + 3H₂↑', note: '镓可与非氧化性酸反应；方程式只用于氧化还原分析。' }
+    ],
+    storage: '密闭容器，避免与铝制容器长期接触', spill: '凝固后回收', waste: '回收',
+    teaching: '镓的熔点接近体温，因此“手心融化”只是热传导演示。液态镓凝固时体积膨胀，且能侵蚀铝材，不能把它当作无害玩具。',
+    rarity: 'rare', historical_context: '1875 年，勒科克·德·布瓦博德朗通过光谱线发现镓，并以法国古称 Gallia 命名；门捷列夫此前对“类铝”的预言成为周期表预测能力的经典案例。',
+    unusual_property: '熔点仅 29.76 ℃，却能润湿玻璃并显著过冷；凝固时体积膨胀，液态镓还会使铝发生汞齐化般的脆化。',
+    hazard_override: { label: '教学展示，禁止人体接触与自行加热', notice: '“在手中融化”不等于安全；高温、液态金属接触和铝容器侵蚀都有真实风险。', restrictions: ['不得用于人体或食品接触', '不使用铝制容器承放液态镓', '不提供自行熔化与铸造操作'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Gallium（CID 5360835）', 'https://pubchem.ncbi.nlm.nih.gov/compound/Gallium'],
+    related_ids: ['al', 'bi'], grade_level: 3, tags: ['金属', '低熔点', '半导体', '深度档案']
+  }),
+  bi: C({
+    id: 'bi', name: '铋', en: 'Bismuth', formula: 'Bi', mw: 208.98, cas: '7440-69-9',
+    smiles: '[Bi]',
+    appearance: '银白略带粉红的脆性金属；新鲜断面有光泽', odor: '无气味',
+    props: { density: '9.78 g/cm³', mp: '271.4 ℃', bp: '1564 ℃', solubility: '不溶于水', ph: '—', corrosive: false, volatile: false },
+    ghs: { pictos: [], signal: '', h: [], p: [] },
+    uses: ['低熔点合金', '医药与化妆品（特定合规用途）', '彩虹铋晶体教学模型'], dosage: '—（仅虚拟演示）',
+    reactions: [
+      { eq: '4Bi + 3O₂ → 2Bi₂O₃', note: '加热时表面形成氧化铋；块状铋在常温下相对稳定。' },
+      { eq: 'BiCl₃ + H₂O ⇌ BiOCl↓ + 2HCl', note: '铋(III)盐水解生成氯氧化铋沉淀，是定性分析中的经典现象。' }
+    ],
+    storage: '干燥密封', spill: '回收', waste: '回收',
+    teaching: '铋晶体像一座彩色“阶梯城”：台阶由生长速率差异形成，彩虹色来自表面氧化膜的薄膜干涉。块状铋毒性远低于铅，但不等于可食用或可随意加热。',
+    rarity: 'rare', historical_context: '铋在古代常与铅、锡混淆；1753 年克洛德·若弗鲁瓦系统论证其为独立元素。它既出现在炼金术视觉文化中，也是现代低熔点合金的重要成员。',
+    unusual_property: '凝固时体积膨胀；快速生长的铋晶体呈阶梯状轮廓，表面氧化膜使不同台阶呈现彩虹色。',
+    hazard_override: { label: '低毒不等于无风险', notice: '粉尘、加热烟气和含铋化合物仍应按规范防护；本站不提供晶体生长或熔融操作。', restrictions: ['禁止入口与吸入粉尘', '不在无防护条件下加热', '含铋医药用途不构成自行用药建议'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Bismuth', 'https://pubchem.ncbi.nlm.nih.gov/compound/Bismuth'],
+    related_ids: ['ag_metal', 'ga'], grade_level: 3, tags: ['金属', '低熔点', '晶体', '深度档案']
+  }),
+  se: C({
+    id: 'se', name: '硒', en: 'Selenium', formula: 'Se', mw: 78.97, cas: '7782-49-2',
+    smiles: '[Se]',
+    appearance: '灰色金属型晶体，另有红色与黑色同素异形体', odor: '无气味',
+    props: { density: '4.81 g/cm³（灰硒）', mp: '217 ℃', bp: '685 ℃', solubility: '不溶于水', ph: '—', corrosive: false, volatile: false },
+    ghs: { pictos: ['GHS06', 'GHS08', 'GHS09'], signal: '危险', h: ['H301：吞咽有毒', 'H331：吸入有毒', 'H373：长期或反复接触可能损害器官', 'H410：对水生生物毒性极大且长期持续'], p: ['P261：避免吸入', 'P273：避免释放到环境', 'P301+P310：吞咽立即就医'] },
+    uses: ['光电池与光电探测器', '玻璃脱色/着色', '微量营养元素教学案例'], dosage: '—（仅展示）',
+    reactions: [
+      { eq: 'Se + O₂ → SeO₂', note: '硒燃烧可产生蓝色火焰并生成二氧化硒；真实实验具有毒性，仅作知识模型。' },
+      { eq: 'Se + 2H₂ → H₂Se', note: '氢气还原硒生成剧毒硫化氢同系物 H₂Se；不提供任何操作条件。' }
+    ],
+    storage: '专柜密封，远离氧化剂', spill: '避免扬尘，由专业人员处理', waste: '按有害化学废物处理',
+    teaching: '硒是“微量必需、过量有毒”的典型：生物需要痕量硒，但剂量决定毒性。它的光电导性也说明同一种元素可以同时连接生命科学与电子工业。',
+    rarity: 'uncommon', historical_context: '1817 年贝采利乌斯从硫酸生产废料中发现硒，并以月亮 Selene 命名。它曾与碲一起构成“类金属”性质渐变研究的重要案例。',
+    unusual_property: '灰硒具有明显光电导性；红色、黑色与灰色同素异形体展示结构如何改变颜色、电学与反应性。',
+    hazard_override: { label: '有毒元素，严禁自行燃烧或加热', notice: '硒及其化合物、烟气和粉尘均有显著健康风险；只保留性质、毒性与光电应用教学。', restrictions: ['不提供燃烧、加热或还原实验', '避免粉尘与吸入暴露', '不以“保健”名义自行补硒'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Selenium', 'https://pubchem.ncbi.nlm.nih.gov/compound/Selenium'],
+    related_ids: ['s', 'so2'], grade_level: 3, tags: ['类金属', '光电', '有毒', '深度档案']
+  }),
+  o8: C({
+    id: 'o8', name: '红氧（O₈）', en: 'Octaoxygen / epsilon oxygen', alias: ['ε-氧', '高压红氧'], formula: 'O₈', mw: 127.99, cas: null,
+    smiles: null,
+    appearance: '高压低温条件下的深红色固体相；无常压商品试剂', odor: '不适用',
+    props: { density: '—（依赖高压相）', mp: '不适用常压', bp: '卸压后分解，不适用常压', solubility: '不适用', ph: '—', corrosive: true, volatile: false },
+    ghs: { pictos: [], signal: '', h: [], p: [] },
+    uses: ['高压物理与凝聚态化学教学', 'O₂/O₃/O₈ 同素异形体比较'], dosage: '—（概念模型）',
+    reactions: [{ eq: 'O₈ → 4O₂', note: '仅表示高压相卸压/升温后的组成回归，不是可执行的制备或分解方法。' }],
+    storage: '不适用常压储存', spill: '不适用', waste: '不适用',
+    teaching: 'O₈ 不是装在瓶里的“红色氧气”，而是 ε 相固体氧中的 O₈ 分子簇。高压可以改变氧的分子集合、颜色、磁性与能量状态，但常压减压后不能把它作为独立试剂保存。',
+    rarity: 'conceptual', conceptual: true, evidence_status: 'high-pressure',
+    historical_context: '2006 年，Lundegaard 等通过 X 射线衍射在 ε 相固体氧中确认 O₈ 分子晶格，使“红氧”从宏观颜色描述进入分子结构层面。',
+    unusual_property: '深红色、强红外吸收与磁性坍塌并存；单位质量的能量估算高于液氧，但这不是现实可用的燃料配方。',
+    hazard_override: { label: '高压相概念条目', notice: '不提供压力、温度、装置或操作步骤；任何高压氧实验都属于专业极端条件研究。', restrictions: ['不得将 O₈ 当作常压试剂检索或加入沙盒', '不提供高压实验参数', '所有可视化均为教学示意'] },
+    deep_card: true,
+    references: ['Lundegaard et al. · Observation of an O8 molecular lattice in epsilon oxygen', 'https://pubmed.ncbi.nlm.nih.gov/16971946/'],
+    related_ids: ['o2', 'h2o2'], grade_level: 3, tags: ['氧', '同素异形体', '高压相', '深度档案']
+  }),
+  cyanogen: C({
+    id: 'cyanogen', name: '氰', en: 'Cyanogen', alias: ['氰气', '乙二腈'], formula: '(CN)₂', mw: 52.03, cas: '460-19-5',
+    smiles: 'N#CC#N',
+    appearance: '无色气体，常以加压液体形式存在', odor: '苦杏仁样气味（绝不能靠闻判断危险）',
+    props: { density: '约 2.33 g/L（气态）', mp: '-27.8 ℃', bp: '-20.7 ℃', solubility: '溶于水并发生反应', ph: '—', corrosive: true, volatile: true },
+    ghs: { pictos: ['GHS02', 'GHS04', 'GHS06'], signal: '危险', h: ['H220：极易燃气体', 'H280：内含加压气体', 'H330：吸入致命'], p: ['P210：远离热源与火源', 'P260：不要吸入', 'P304+P340：吸入后移至空气新鲜处'] },
+    uses: ['拟卤素化学教学', '有机合成历史案例'], dosage: '—（仅展示）',
+    reactions: [{ eq: '2CN• → (CN)₂', note: '氰分子可看作两个氰自由基的二聚体；这里只解释结构与反应性。' }],
+    storage: '专业危化品专柜，通风防漏', spill: '撤离并通风，由专业人员处置', waste: '按剧毒危化品处理',
+    teaching: '拟卤素不是“卤素元素”，而是行为类似卤素的多原子物种。氰的毒性、易燃性与含氰分解产物决定了它只能作为高危反例出现，不能进入可操作实验。',
+    rarity: 'historical', historical_context: '盖-吕萨克在 1815 年研究氰化物时命名了氰（cyanogen）；它成为“拟卤素”概念形成过程中的经典代表。',
+    unusual_property: '分子含 C≡N 单元，却整体表现出类似卤素的加成、取代与形成盐类的反应倾向；“元素身份”与“化学行为”并不总是一一对应。',
+    hazard_override: { label: '剧毒且易燃，仅作高危概念展示', notice: '不提供任何制备、纯化、用量、装置或处置方法；不得以气味作为泄漏判断。', restrictions: ['严禁自行操作', '不进入沙盒试剂托盘', '不展示可执行配方'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Cyanogen（CID 9999）', 'https://pubchem.ncbi.nlm.nih.gov/compound/Cyanogen'],
+    related_ids: ['kscn', 'thiocyanogen'], grade_level: 3, tags: ['拟卤素', '剧毒', '易燃', '深度档案']
+  }),
+  thiocyanogen: C({
+    id: 'thiocyanogen', name: '硫氰', en: 'Thiocyanogen', formula: '(SCN)₂', mw: 116.17, cas: '505-14-6',
+    smiles: 'N#CSSC#N',
+    appearance: '无色至淡黄色、易分解的晶体或低熔点物质', odor: '不适用（不得靠闻辨识）',
+    props: { density: '—', mp: '约 -2.5 ℃（文献值，易分解）', bp: '—（分解）', solubility: '可溶于部分有机溶剂', ph: '—', corrosive: true, volatile: true },
+    ghs: { pictos: ['GHS06', 'GHS09'], signal: '危险', h: ['吞咽、吸入或皮肤接触可能导致严重毒性', '含硫氰酸基物质应按有毒与环境危害物质进行保守管理'], p: ['P261：避免吸入', 'P273：避免释放到环境'] },
+    uses: ['拟卤素对比学习', '有机化学中的亲电试剂概念模型'], dosage: '—（仅展示）',
+    reactions: [{ eq: '(SCN)₂ ⇌ 2SCN•', note: 'S–S 键均裂体现其拟卤素特征；方程式只用于成键与自由基讨论。' }],
+    storage: '不适用本站操作；专业危化品管理', spill: '由专业人员处置', waste: '按含氰/含硫有害废物处理',
+    teaching: '把 Cl₂ 中的一个 Cl 换成 SCN，就得到硫氰。它不是“温和版卤素”：含氰结构、分解产物和环境危害仍要求最高等级的安全边界。',
+    rarity: 'rare', historical_context: '硫氰是 19 世纪拟卤素化学发展的代表之一；对它的研究帮助化学家用“反应行为类比”而非只看元素组成来理解物质。',
+    unusual_property: 'S–S 连接的两个 SCN 单元可均裂，并可参与类似卤素的反应；其不稳定性使制备、储存与表征都更困难。',
+    hazard_override: { label: '不稳定含氰物种，严禁自行操作', notice: '分类信息随数据源与制剂而异，本站采用保守危害展示；不提供制备、储存或废弃操作。', restrictions: ['不进入沙盒试剂托盘', '不展示温度、压力或配料', '任何真实研究须在专业危化品体系中开展'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Thiocyanogen（CID 68160）', 'https://pubchem.ncbi.nlm.nih.gov/compound/thiocyanogen'],
+    related_ids: ['cyanogen', 'kscn'], grade_level: 3, tags: ['拟卤素', '含氰', '有毒', '深度档案']
+  }),
+  sodium_azide: C({
+    id: 'sodium_azide', name: '叠氮化钠', en: 'Sodium azide', formula: 'NaN₃', mw: 65.01, cas: '26628-22-8',
+    smiles: '[Na+].[N-]=[N+]=[N-]',
+    appearance: '白色结晶性粉末', odor: '无气味',
+    props: { density: '1.85 g/cm³', mp: '约 300 ℃（分解）', bp: '—（分解）', solubility: '溶于水', ph: '近中性溶液', corrosive: true, volatile: false },
+    ghs: { pictos: ['GHS05', 'GHS06', 'GHS09'], signal: '危险', h: ['H300：吞咽致命', 'H310：皮肤接触致命', 'H330：吸入致命', 'H410：对水生生物毒性极大且长期持续'], p: ['P260：不要吸入', 'P273：避免释放到环境', 'P301+P310：吞咽立即就医'] },
+    uses: ['汽车安全气囊历史案例', '生物样品防腐剂（受控用途）', '叠氮离子共振结构教学'], dosage: '—（仅展示）',
+    reactions: [{ eq: '2NaN₃ → 2Na + 3N₂↑', note: '仅用于解释气体生成与元素守恒；真实安全气囊是复杂工程系统，不能把此式当作配方。' }],
+    storage: '专业危化品专柜，严格隔离', spill: '撤离现场，由专业人员处理', waste: '按剧毒危化品处理',
+    teaching: '叠氮根 N₃⁻ 的多个共振式不是“几个分子在切换”，而是电子离域的整体描述。它能在受控工程中快速释放氮气，却也是剧毒且对酸、重金属与加热敏感的危险品。',
+    rarity: 'rare', historical_context: '库尔蒂乌斯在 1890 年前后研究叠氮化合物；此后叠氮化学成为有机化学与安全工程中的重要分支。',
+    unusual_property: '线性 N₃⁻ 具有共振稳定结构；分解可快速释放大量氮气，但产物与反应路径强烈依赖真实体系。',
+    hazard_override: { label: '剧毒、热敏感，严禁自行操作', notice: '不提供任何制备、加热、酸接触、纯化或废弃步骤；气囊案例不构成可复制实验。', restrictions: ['不进入沙盒试剂托盘', '不得与酸、重金属盐或氧化剂随意组合', '不提供剂量与装置参数'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Sodium Azide（CID 33557）', 'https://pubchem.ncbi.nlm.nih.gov/compound/Sodium-Azide'],
+    related_ids: ['cyanogen', 'thiocyanogen'], grade_level: 3, tags: ['叠氮', '剧毒', '气体', '深度档案']
+  }),
+  xef2: C({
+    id: 'xef2', name: '二氟化氙', en: 'Xenon difluoride', formula: 'XeF₂', mw: 169.29, cas: '13709-36-9',
+    smiles: 'F[Xe]F',
+    appearance: '白色结晶性固体', odor: '无气味',
+    props: { density: '4.32 g/cm³', mp: '129.6 ℃（升华/分解）', bp: '—（升华）', solubility: '与水反应', ph: '—', corrosive: true, volatile: false },
+    ghs: { pictos: ['GHS03', 'GHS05', 'GHS06'], signal: '危险', h: ['H272：可能加剧燃烧（氧化性）', 'H301：吞咽有毒', 'H314：造成严重皮肤灼伤和眼损伤', 'H330：吸入致命'], p: ['P210：远离热源', 'P280：戴防护手套与护目镜', 'P261：避免吸入'] },
+    uses: ['稀有气体化学教学', '强氟化剂概念模型', '微电子工业历史案例'], dosage: '—（仅展示）',
+    reactions: [{ eq: '2XeF₂ + 2H₂O → 2Xe + O₂↑ + 4HF', note: '水解概念方程式说明其强反应性；不提供任何操作条件或处置流程。' }],
+    storage: '专业干燥惰性管理体系', spill: '撤离并联系专业人员', waste: '按强氧化/腐蚀/有毒危化品处理',
+    teaching: '“稀有气体不反应”曾被写进教材。XeF₂ 等化合物证明：满壳层让氙难以反应，却不是绝对不可成键。线性的 XeF₂ 也提醒我们，价层电子对互斥理论必须结合实际键合与谱学证据。',
+    rarity: 'rare', historical_context: '1962 年，巴特利特发现首个稀有气体化合物 XePtF₆；随后 XeF₂ 等氙化合物迅速出现，改写了稀有气体化学。',
+    unusual_property: '直线形分子、强氧化性与氟化能力并存；在干燥条件下可存在，与水或还原性物质接触时具有显著危险性。',
+    hazard_override: { label: '强氧化、腐蚀且有毒，仅作概念展示', notice: '不提供合成、氟化、储存、水解或废弃操作；所有反应式只用于守恒与结构分析。', restrictions: ['严禁自行操作', '不进入沙盒试剂托盘', '不展示压力、温度、用量或装置'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Xenon difluoride', 'https://pubchem.ncbi.nlm.nih.gov/compound/Xenon-difluoride'],
+    related_ids: ['xef4', 'xeo3', 'krf2'], grade_level: 3, tags: ['稀有气体化合物', '氙', '强氧化', '深度档案']
+  }),
+  xef4: C({
+    id: 'xef4', name: '四氟化氙', en: 'Xenon tetrafluoride', formula: 'XeF₄', mw: 207.29, cas: '13709-61-0',
+    smiles: 'F[Xe](F)(F)F',
+    appearance: '白色结晶性固体', odor: '无气味',
+    props: { density: '4.04 g/cm³', mp: '约 117 ℃（升华）', bp: '—（升华）', solubility: '与水剧烈反应', ph: '—', corrosive: true, volatile: false },
+    ghs: { pictos: ['GHS03', 'GHS05', 'GHS06'], signal: '危险', h: ['可能加剧燃烧（氧化性）', '造成严重皮肤灼伤和眼损伤', '吸入或吞咽有毒'], p: ['P210：远离热源', 'P280：戴防护手套与护目镜', 'P261：避免吸入'] },
+    uses: ['VSEPR 平面正方形结构教学', '稀有气体氧化态比较', '氟化反应概念模型'], dosage: '—（仅展示）',
+    reactions: [],
+    storage: '专业干燥惰性管理体系', spill: '撤离并联系专业人员', waste: '按强氧化/腐蚀/有毒危化品处理',
+    teaching: 'XeF₄ 的四个 Xe–F 键与两对孤电子形成平面正方形，而不是正四面体。这个几何构型是“电子域几何”与“分子形状”必须区分的最佳例子之一。',
+    rarity: 'rare', historical_context: 'XeF₄ 与 XeF₂ 同在 1962 年后的稀有气体化学突破中被系统研究，推动氙的 +2、+4、+6 等价态进入教材。',
+    unusual_property: '虽然中心原子连接四个氟，两对孤电子仍使分子呈平面正方形；它是强氟化剂，与水接触可产生含氟腐蚀性产物。',
+    hazard_override: { label: '强氧化、腐蚀且有毒，仅作概念展示', notice: '不提供合成、升华、水解、氟化或废弃操作；平面正方形模型不代表可安全接触。', restrictions: ['严禁自行操作', '不进入沙盒试剂托盘', '不展示压力、温度、用量或装置'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Xenon tetrafluoride', 'https://pubchem.ncbi.nlm.nih.gov/compound/Xenon-tetrafluoride'],
+    related_ids: ['xef2', 'xeo3'], grade_level: 3, tags: ['稀有气体化合物', '氙', 'VSEPR', '深度档案']
+  }),
+  xeo3: C({
+    id: 'xeo3', name: '三氧化氙', en: 'Xenon trioxide', formula: 'XeO₃', mw: 179.29, cas: '13776-58-4',
+    smiles: 'O=[Xe](=O)=O',
+    appearance: '无色结晶性固体；干燥状态极不稳定', odor: '无气味',
+    props: { density: '4.55 g/cm³', mp: '—（受控条件下）', bp: '—（可爆炸性分解）', solubility: '溶于水形成氙酸', ph: '—', corrosive: true, volatile: false },
+    ghs: { pictos: ['GHS01', 'GHS03', 'GHS05'], signal: '危险', h: ['具有爆炸性分解风险', '强氧化性，可加剧燃烧', '造成严重皮肤灼伤和眼损伤'], p: ['远离热源、火花与摩擦', '由专业人员按爆炸品/强氧化剂体系处置'] },
+    uses: ['氙(VI)与金字塔构型教学', '危险化合物安全边界案例'], dosage: '—（仅展示）',
+    reactions: [{ eq: '2XeO₃ → 2Xe + 3O₂↑', note: '仅表示分解的组成关系，不提供任何触发条件、装置或操作步骤。' }],
+    storage: '不适用本站操作；专业爆炸品/强氧化剂管理', spill: '立即撤离并联系专业人员', waste: '由专业机构处置',
+    teaching: 'XeO₃ 把两个看似矛盾的性质放在一起：氙是稀有气体，却能在特定化合物中达到 +6 价；它可溶于水，却在干燥等条件下表现出爆炸性风险。教材只讨论结构与危险，不讨论“怎么做”。',
+    rarity: 'historical', historical_context: '20 世纪 60 年代，随着 XeF₄ 与 XeF₆ 水解产物研究，XeO₃ 成为氙(VI)化学的重要代表。',
+    unusual_property: 'XeO₃ 分子呈金字塔形；其水溶液性质与干燥固体的爆炸性风险差异极大，说明物态会改变危险表现。',
+    hazard_override: { label: '爆炸性高风险条目，严禁自行操作', notice: '不提供制备、干燥、加热、撞击、水解或处置方法；任何真实接触都必须由专业机构完成。', restrictions: ['不进入沙盒试剂托盘', '不展示任何可执行条件', '只允许结构与安全科普'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Xenon trioxide', 'https://pubchem.ncbi.nlm.nih.gov/compound/Tris_oxido_xenon'],
+    related_ids: ['xef2', 'xef4'], grade_level: 3, tags: ['稀有气体化合物', '氙', '爆炸风险', '深度档案']
+  }),
+  krf2: C({
+    id: 'krf2', name: '二氟化氪', en: 'Krypton difluoride', formula: 'KrF₂', mw: 121.79, cas: '13773-81-4',
+    smiles: 'F[Kr]F',
+    appearance: '无色结晶性固体；常温下极不稳定', odor: '无气味',
+    props: { density: '—', mp: '—（低温研究条件）', bp: '—（分解）', solubility: '与水剧烈反应', ph: '—', corrosive: true, volatile: false },
+    ghs: { pictos: ['GHS03', 'GHS05', 'GHS06'], signal: '危险', h: ['强氧化性，可加剧燃烧', '造成严重皮肤灼伤和眼损伤', '吸入或吞咽有毒'], p: ['远离热源与可燃物', '由专业人员按强氧化/腐蚀危化品处置'] },
+    uses: ['稀有气体成键极限教学', '极端氧化剂概念模型'], dosage: '—（仅展示）',
+    reactions: [{ eq: 'KrF₂ + Xe → Kr + XeF₂', note: '说明它甚至能把氙氧化；方程式只用于比较氧化能力，不提供实验条件。' }],
+    storage: '不适用本站操作；专业低温惰性管理体系', spill: '撤离并联系专业人员', waste: '按强氧化/腐蚀/有毒危化品处理',
+    teaching: '氪比氙更难成键，KrF₂ 因此更不稳定、更具极端氧化性。它把“稀有气体化合物”从氙扩展到了更轻的稀有气体，也说明元素越难反应，强行成键后的体系可能越活泼。',
+    rarity: 'rare', historical_context: 'KrF₂ 在 1963 年被报道，是继氙化合物之后稀有气体化学的又一里程碑。',
+    unusual_property: '直线形但极不稳定，可作为强氧化氟化剂；其存在说明“满壳层”只是动力学障碍，不是绝对化学禁区。',
+    hazard_override: { label: '极不稳定强氧化剂，严禁自行操作', notice: '不提供低温制备、储存、转移或使用条件；所有内容仅用于结构与安全科普。', restrictions: ['不进入沙盒试剂托盘', '不展示温度、压力、用量或装置', '任何真实研究须由专业机构开展'] },
+    evidence_status: 'established', deep_card: true,
+    references: ['PubChem · Krypton difluoride（CID 83721）', 'https://pubchem.ncbi.nlm.nih.gov/compound/Krypton-difluoride'],
+    related_ids: ['xef2', 'xef4', 'arh_plus'], grade_level: 3, tags: ['稀有气体化合物', '氪', '强氧化', '深度档案']
+  }),
+  arh_plus: C({
+    id: 'arh_plus', name: '氩氢离子', en: 'Argon hydride ion', alias: ['Argonium', 'ArH⁺'], formula: 'ArH⁺', mw: 40.96, cas: '12254-68-1',
+    smiles: '[ArH+]',
+    appearance: '仅在星际介质气相中被探测的分子离子；无宏观样品', odor: '不适用',
+    props: { density: '不适用', mp: '不适用', bp: '不适用', solubility: '不适用', ph: '—', corrosive: false, volatile: true },
+    ghs: { pictos: [], signal: '', h: [], p: [] },
+    uses: ['天体化学与稀有气体分子教学', '气相离子形成路径模型'], dosage: '—（概念模型）',
+    reactions: [{ eq: 'Ar + H₂⁺ → ArH⁺ + H', note: '可能的星际形成路径之一；只用于化学计量与电荷守恒教学。' }],
+    storage: '不适用', spill: '不适用', waste: '不适用',
+    teaching: 'ArH⁺ 不是可以在试剂瓶里购买的“氩氢化物”，而是由天文谱线推断并确认的气相分子离子。它说明稀有气体也能在星际空间中参与成键。',
+    rarity: 'conceptual', conceptual: true, evidence_status: 'gas-phase',
+    historical_context: '2013 年，天文学家在蟹状星云报告 ArH⁺ 的谱线证据；2014 年进一步研究支持其广泛存在于弥散星际介质。',
+    unusual_property: '含氙、氪等重稀有气体的化合物更早进入实验室，而极轻的 ArH⁺ 却首先在太空中以气相离子形式被发现。',
+    hazard_override: { label: '天体化学概念条目', notice: '不提供实验室制备或储存方法；常规 GHS 分类不适用于这种仅在天体气相中研究的离子。', restrictions: ['不作为可获取试剂展示', '不展示实验条件', '所有模型仅用于天体化学教学'] },
+    deep_card: true,
+    references: ['Belfort et al. · Ubiquitous argonium in the diffuse interstellar medium', 'https://arxiv.org/html/1403.7902v2'],
+    related_ids: ['krf2', 'xef2'], grade_level: 3, tags: ['稀有气体', '天体化学', '分子离子', '深度档案']
+  }),
+  rnf2: C({
+    id: 'rnf2', name: '二氟化氡', en: 'Radon difluoride', formula: 'RnF₂', mw: null, cas: null,
+    smiles: null,
+    appearance: '仅有历史报告与理论研究，无法给出可靠宏观物性', odor: '不适用',
+    props: { density: '证据不足', mp: '证据不足', bp: '证据不足', solubility: '证据不足', ph: '—', corrosive: true, volatile: false },
+    ghs: { pictos: [], signal: '', h: [], p: [] },
+    uses: ['放射性元素化学与证据边界教学', '重稀有气体理论计算案例'], dosage: '—（概念模型）',
+    reactions: [],
+    storage: '不适用', spill: '不适用', waste: '不适用',
+    teaching: 'RnF₂ 常被列为“唯一被报道的氡化合物”，但氡的放射性使制备、表征与重复极其困难。教学卡必须把“历史报告”“理论预测”和“可重复实验证据”分开。',
+    rarity: 'conceptual', conceptual: true, evidence_status: 'limited',
+    historical_context: '20 世纪 60 年代有 RnF₂ 被识别的历史报道；现代计算工作继续讨论氡氟化物的稳定性，但宏观实验证据仍受放射性限制。',
+    unusual_property: '相对论效应与放射性衰变共同影响重氡化学；理论计算可以预测稳定性，却不能替代可重复的宏观表征。',
+    hazard_override: { label: '放射性且证据有限，禁止操作', notice: '不提供任何制备、储存、测量或处置方法；条目用于区分历史报告、计算预测与确证证据。', restrictions: ['不作为可获取试剂展示', '不提供任何放射性实验参数', '只保留概念与证据等级说明'] },
+    deep_card: true,
+    references: ['Kang et al. · Prediction of stable radon fluoride molecules（2023）', 'https://www.nature.com/articles/s41598-023-29313-5'],
+    related_ids: ['xef2', 'krf2'], grade_level: 3, tags: ['稀有气体', '放射性', '证据有限', '深度档案']
   })
 };
 
@@ -1340,11 +1606,17 @@ export function chemSearch(q) {
   q = q.toLowerCase();
   return Object.values(CHEMICALS).filter(c =>
     c.name.toLowerCase().includes(q) || (c.en || '').toLowerCase().includes(q) ||
-    c.formula.toLowerCase().includes(q) || c.alias.some(a => a.toLowerCase().includes(q)));
+    c.formula.toLowerCase().includes(q) || c.alias.some(a => a.toLowerCase().includes(q)) ||
+    (c.historical_context || '').toLowerCase().includes(q) || (c.unusual_property || '').toLowerCase().includes(q) ||
+    (c.tags || []).some(tag => tag.toLowerCase().includes(q)));
 }
 /* GHS 象形图中文渲染（详情页用） */
 export function ghsHTML(c) {
-  if (!c.ghs || !c.ghs.pictos.length) return '<span class="muted">无 GHS 分类（一般 classroom 安全品）</span>';
+  if (!c.ghs || !c.ghs.pictos.length) {
+    return c.conceptual
+      ? '<span class="muted">概念条目：不适用常规 GHS 分类；不代表可以获取或操作。</span>'
+      : '<span class="muted">未列出常规 GHS 分类；不代表无风险，应以 SDS 与教师指导为准。</span>';
+  }
   const p = c.ghs.pictos.map(k => `<span class="chip" title="${k}">◆ ${PICTOS[k] || k}</span>`).join(' ');
   const h = c.ghs.h.map(x => `<li>${x}</li>`).join('');
   const pp = c.ghs.p.map(x => `<li>${x}</li>`).join('');
