@@ -12,7 +12,10 @@ const PICKS = [
   { unit: 'c1', index: 3, skill: '区分热力学与动力学' },
   { unit: 'c4', index: 0, skill: '用结构解释分子形状' },
   { unit: 'c5', index: 1, skill: '理解色谱分离原理' },
+  { unit: 'c6', index: 0, skill: '理解光谱与光子能量' },
   { unit: 'd2', index: 1, skill: '运用环境化学指标' },
+  { unit: 'd3', index: 0, skill: '分析能源转化效率' },
+  { unit: 'd4', index: 0, skill: '理解药物分子设计' },
   { unit: 'd5', index: 1, skill: '判断科学假设' }
 ];
 

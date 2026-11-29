@@ -27,7 +27,7 @@ function interp(table, T) {
 let raf = null, state = null;
 
 export default {
-  id: 'solubility', title: '溶解度与结晶', oneLine: '拖动温度计调温、逐次加入溶质，观察饱和与过饱和；降温让晶体析出。',
+  id: 'solubility', title: '溶解度与结晶', min_level: 0, oneLine: '拖动温度计调温、逐次加入溶质，观察饱和与过饱和；降温让晶体析出。',
   tags: ['零基础', '溶液', '结晶'],
   safety: ['虚拟实验无危险。现实中高温玻璃杯需用坩埚钳取放，防止烫伤。'],
   render(root, ctx) {

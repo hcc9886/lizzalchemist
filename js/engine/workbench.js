@@ -3,6 +3,7 @@
 //   交互：拖拽（拖影）→ 接口锚点吸附（allowed_neighbors 校验）→ 建立连接；点击回调；FSM 集成。
 //   配置驱动：器材外观由 def.kind 决定，新 kind 在 KINDS 注册即可，未注册走通用渲染。
 import { apparatus } from '../data/apparatus.js';
+import { MAX_LEVEL, isUnlocked, normalizeLevel } from '../data/access.js';
 import { createFSM } from './fsm.js';
 import { drawLiquid, drawPowder, ParticleFX, levelY } from './liquid.js';
 
@@ -47,7 +48,8 @@ export class Workbench {
     this.g = canvas.getContext('2d');
     this.W = canvas.width; this.H = canvas.height;
     this.trayY = opts.trayY ?? canvas.height - 58;
-    this.tray = []; this.items = []; this.links = [];
+    this.tray = []; this.trayCatalog = []; this.trayLevel = normalizeLevel(opts.level, MAX_LEVEL); this.hiddenTrayCount = 0;
+    this.items = []; this.links = [];
     this.fx = new ParticleFX();
     this.on = {};                       // place/connect/disconnect/move/click/guard
     this.hover = null; this.externalHover = null; this.drag = null; this.snap = null; this.pan = null;
@@ -114,10 +116,15 @@ export class Workbench {
   resetCamera() { this.camera = { x: 0, y: 0, zoom: 1 }; }
 
   /* ————— 器材台（可拖入的 SKU 列表） ————— */
-  setTray(list) {
-    this.tray = list.map(o => ({ ...o, label: o.label || apparatus(o.key)?.label || o.key }));
+  setTray(list, options = {}) {
+    const config = typeof options === 'number' ? { level: options } : options;
+    const required = new Set(Array.isArray(config.required) ? config.required : []);
+    this.trayCatalog = list.map(o => ({ ...o, label: o.label || apparatus(o.key)?.label || o.key }));
+    this.trayLevel = normalizeLevel(config.level ?? this.trayLevel, MAX_LEVEL);
+    this.tray = this.trayCatalog.filter(o => o.required || required.has(o.key) || isUnlocked(apparatus(o.key) || o, this.trayLevel));
+    this.hiddenTrayCount = this.trayCatalog.length - this.tray.length;
     let x = 24;
-    const n = this.tray.length, slotW = Math.min(96, (this.W - 40) / n);
+    const n = this.tray.length, slotW = n ? Math.min(96, (this.W - 40) / n) : 0;
     this.tray.forEach(s => { s.x = x + slotW / 2; s.slotW = slotW; x += slotW; });
   }
 

@@ -1,6 +1,7 @@
 // 实验1：密度与浮沉（v4：全屏 2.5D 舞台 + 悬浮 HUD + 称重 / 倾倒 / 排水法真实交互）
 import { achieve, canvasXY } from '../expkit.js';
 import { play, setAmbient } from '../audio.js';
+import { applyControlAccess, controlAttrs } from '../data/access.js';
 
 const SOLIDS = {
   wood: { name: '木块', icon: '🪵', m: 80,  rho: 0.60 },
@@ -55,7 +56,7 @@ function initState() {
     bottles: { water: 250, brine: 250, oil: 250 },
     cyl: { type: null, vol: 0, obj: null },
     tank: { layers: [], obj: null },
-    drag: null, drag2: null, pour: null, held: null,
+    drag: null, drag2: null, pour: null, held: null, focus: false,
     parts: [], splashes: [], hover: null,
     weighed: null, curKey: null, V: null, rho: null,
     bal: { show: 0, target: 0, settled: true },
@@ -68,7 +69,7 @@ function initState() {
 }
 
 export default {
-  id: 'density', title: '密度与浮沉',
+  id: 'density', title: '密度与浮沉', min_level: 0,
   oneLine: '称质量、倒水、排水测体积——全靠你的手：拖拽称重、按住浸没、倾倒液体，看浮力与重力谁赢。',
   tags: ['零基础', '物理变化', '测量', '沉浸式'],
   safety: ['虚拟实验无危险；现实中量筒轻拿轻放，玻璃仪器防碎裂，加热液体防烫。'],
@@ -81,19 +82,21 @@ function mount(rootEl, ctx) {
     state = initState(); lastT = 0;
     pourSounding = false; lastBalanceTick = 0;
     root.innerHTML = `
-      <div class="lab-stage">
+      <div class="lab-stage density-stage" data-level="${ctx.level ?? 0}">
         <canvas id="d-canvas" width="${W}" height="${H}"></canvas>
-        <aside class="hud hud-left">
-          <h4>物 料 区</h4>
+        <div class="density-stage-tools">
+          <button type="button" class="btn small ghost" id="d-materials-toggle" aria-controls="d-materials" aria-expanded="false" ${controlAttrs('density.materials')}>物料</button>
+          <button type="button" class="btn small ghost" id="d-tasks-toggle" aria-controls="d-tasks" aria-expanded="false" ${controlAttrs('density.tasks')}>任务与步骤</button>
+        </div>
+        <aside class="hud density-drawer hud-left" id="d-materials" data-drawer="materials" aria-hidden="true" inert>
+          <div class="drawer-head"><h4>物 料 区</h4><button type="button" class="drawer-close" data-close-drawer="materials" aria-label="关闭物料抽屉">×</button></div>
           ${Object.entries(SOLIDS).map(([k, v]) => `<div class="tray-item${k === 'wood' ? ' disabled' : ''}" data-kind="solid" data-key="${k}"><span class="tico">${v.icon}</span>${v.name}<span class="tsub">${v.m} g</span></div>`).join('')}
           ${Object.entries(LIQUIDS).map(([k, v]) => `<div class="tray-item" data-kind="bottle" data-key="${k}"><span class="tico">${v.icon}</span>${v.name}瓶<span class="tsub">250 mL</span></div>`).join('')}
-          <button class="btn small" id="d-reset" style="margin-top:4px">重 置</button>
+          <button type="button" class="btn small" id="d-reset" style="margin-top:4px" ${controlAttrs('density.reset')}>重 置</button>
         </aside>
-        <aside class="hud hud-right">
-          <div>
-            <h4>实 验 目 标</h4>
-            <ul class="hud-goals" style="margin:0;padding:0">${GOALS.map(g => `<li data-g="${g.k}"><i></i>${g.t}</li>`).join('')}</ul>
-          </div>
+        <aside class="hud density-drawer hud-right" id="d-tasks" data-drawer="tasks" aria-hidden="true" inert>
+          <div class="drawer-head"><h4>实 验 目 标</h4><button type="button" class="drawer-close" data-close-drawer="tasks" aria-label="关闭任务抽屉">×</button></div>
+          <ul class="hud-goals" style="margin:0;padding:0">${GOALS.map(g => `<li data-g="${g.k}"><i></i>${g.t}</li>`).join('')}</ul>
           <div>
             <h4>操 作 步 骤</h4>
             ${STEPS.map((s, i) => `<div class="hud-step${i === 0 ? ' cur' : ''}"><b>${i + 1}. ${s.t}</b>${s.d}</div>`).join('')}
@@ -103,20 +106,22 @@ function mount(rootEl, ctx) {
             <div class="hud-log" id="d-log"><p>欢迎进入沉浸式实验室。把台面上的<b>木块</b>拖上天平，开始称量。</p></div>
           </div>
         </aside>
-        <div class="hud hud-bottom">
+        <div class="hud hud-bottom density-hud">
           <div class="data-chip" id="chip-obj">物体<b>—</b></div>
-          <div class="data-chip" id="chip-m">质量 m<b>—</b></div>
-          <div class="data-chip" id="chip-V">体积 V<b>—</b></div>
-          <div class="data-chip" id="chip-rho">密度 ρ<b>—</b></div>
+          <div class="data-chip" id="chip-m" data-core>质量 m<b>—</b></div>
+          <div class="data-chip" id="chip-V" data-core>体积 V<b>—</b></div>
+          <div class="data-chip" id="chip-rho" data-core>密度 ρ<b>—</b></div>
           <div class="data-chip" id="chip-liq">液体<b>—</b></div>
           <div class="data-chip" id="chip-st">状态<b>—</b></div>
-          <button class="btn primary record-btn" id="d-record">记录数据到实验本</button>
+          <button type="button" class="btn primary record-btn" id="d-record" ${controlAttrs('density.record')}>记录数据到实验本</button>
         </div>
+        <div class="density-focus-note" aria-live="polite">专注操作中 · 松开结束</div>
       </div>`;
 
     canvas = root.querySelector('#d-canvas');
     g2d = canvas.getContext('2d');
     $ = id => root.querySelector('#' + id);
+    applyControlAccess(root, ctx.level);
     wireEvents(ctx);
     raf = requestAnimationFrame(frame);
 }
@@ -130,6 +135,33 @@ function teardown() {
   if (winUp) { window.removeEventListener('pointerup', winUp); winUp = null; }
   const ghost = document.querySelector('.drag-ghost2');
   if (ghost) ghost.remove();
+}
+
+function setDrawer(name, open) {
+  const panel = root.querySelector(`[data-drawer="${name}"]`);
+  const toggle = root.querySelector(`#d-${name}-toggle`);
+  if (!panel || !toggle) return;
+  panel.classList.toggle('open', open);
+  panel.inert = !open;
+  panel.setAttribute('aria-hidden', String(!open));
+  toggle.setAttribute('aria-expanded', String(open));
+}
+
+function closeDrawers(except = null) {
+  for (const name of ['materials', 'tasks']) if (name !== except) setDrawer(name, false);
+}
+
+function syncFocusMode() {
+  const focused = !!(state.drag || state.drag2 || state.pour || state.held);
+  if (focused === state.focus) return;
+  state.focus = focused;
+  root.querySelector('.density-stage')?.classList.toggle('is-focus', focused);
+  const tools = root.querySelector('.density-stage-tools');
+  if (tools) {
+    tools.inert = focused;
+    tools.setAttribute('aria-hidden', String(focused));
+  }
+  if (focused) closeDrawers();
 }
 
 /* ---------- HUD 辅助 ---------- */
@@ -432,6 +464,25 @@ function wireEvents(ctx) {
       state.held = null; state.drag = null;
     });
   }
+  for (const id of ['d-materials-toggle', 'd-tasks-toggle']) {
+    root.querySelector('#' + id).addEventListener('click', e => {
+      const name = e.currentTarget.getAttribute('aria-controls').slice(2);
+      const open = !root.querySelector(`[data-drawer="${name}"]`).classList.contains('open');
+      closeDrawers(name);
+      setDrawer(name, open);
+      play('button');
+    });
+  }
+  root.querySelectorAll('[data-close-drawer]').forEach(btn => btn.addEventListener('click', () => {
+    setDrawer(btn.dataset.closeDrawer, false);
+    root.querySelector(`#d-${btn.dataset.closeDrawer}-toggle`).focus();
+  }));
+  root.querySelector('.density-stage').addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const active = [...root.querySelectorAll('[aria-controls^="d-"]')].find(btn => btn.getAttribute('aria-expanded') === 'true');
+    closeDrawers();
+    if (active && !state.focus) active.focus();
+  });
   root.querySelectorAll('.tray-item').forEach(el => {
     el.addEventListener('pointerdown', e => {
       const kind = el.dataset.kind, key = el.dataset.key;
@@ -532,6 +583,7 @@ function update(dt) {
 
   if (state.held && state.cyl.obj === state.held) markV();
   state.hover = computeHover();
+  syncFocusMode();
 }
 function computeHover() {
   if (state.drag || state.drag2 || mouse.x < 0) return null;

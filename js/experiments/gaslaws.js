@@ -5,7 +5,7 @@ const R = 8.314;
 let raf = null, state = null;
 
 export default {
-  id: 'gaslaws', title: '气体定律（理想气体）', oneLine: '直接拖动活塞压缩气体、加热气体，用 PV = nRT 验证波义耳、查理与盖-吕萨克定律。',
+  id: 'gaslaws', title: '气体定律（理想气体）', min_level: 1, oneLine: '直接拖动活塞压缩气体、加热气体，用 PV = nRT 验证波义耳、查理与盖-吕萨克定律。',
   tags: ['零基础', '气体', '定律'],
   safety: ['虚拟实验无危险。现实中密闭气体加热过度会爆裂容器——这就是为什么喷雾罐严禁火烧。'],
   render(root, ctx) {

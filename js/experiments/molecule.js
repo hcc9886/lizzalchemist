@@ -15,7 +15,7 @@ const TERMINALS = {
 let raf = null, state = null;
 
 export default {
-  id: 'molecule', title: '分子搭建器（VSEPR）', oneLine: '把原子拖到中心原子周围，价层电子对互斥理论自动算出分子形状。',
+  id: 'molecule', title: '分子搭建器（VSEPR）', min_level: 2, oneLine: '把原子拖到中心原子周围，价层电子对互斥理论自动算出分子形状。',
   tags: ['大学', '结构', 'VSEPR'],
   safety: ['虚拟实验无危险。分子结构是真实测得（X 射线衍射等），VSEPR 是快速预测模型。'],
   render(root, ctx) {

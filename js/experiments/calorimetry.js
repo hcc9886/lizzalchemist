@@ -11,7 +11,7 @@ const SUBS = {
 let raf = null, state = null;
 
 export default {
-  id: 'calorimetry', title: '量热计：测反应热', oneLine: '把盐溶进水里或让酸碱中和，按住杯内画圈搅拌，用 q = cmΔT 算出反应热 ΔH。',
+  id: 'calorimetry', title: '量热计：测反应热', min_level: 1, oneLine: '把盐溶进水里或让酸碱中和，按住杯内画圈搅拌，用 q = cmΔT 算出反应热 ΔH。',
   tags: ['中学', '热化学', '测量'],
   safety: ['虚拟实验无危险。现实中量热操作须佩戴护目镜；强酸强碱中和放热明显，加碱要缓慢。'],
   render(root, ctx) {

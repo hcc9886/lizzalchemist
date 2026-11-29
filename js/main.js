@@ -14,6 +14,7 @@ import { tutorReply, QUICK_TOPICS } from './tutor.js';
 import { CHEMICALS, CHEM_COUNT, chemById, chemSearch, ghsHTML, rarityHTML, hazardOverrideHTML, RARITY_META } from './data/chemicals.js';
 import { MORPH_BY_ID } from './data/morphs.js';
 import { APPARATUS_DEFS, APPARATUS_TREE } from './data/apparatus.js';
+import { MAX_LEVEL, effectiveLevel } from './data/access.js';
 import { hydrateChem, bulkHydrate } from './data/pubchem.js';
 import { makeQuiz5 } from './data/practice.js';
 import * as sync from './sync.js';
@@ -105,7 +106,7 @@ function maybeOnboarding(force = false) {
       <button data-p="teacher"><b>教师</b><span>布置任务、管理班级、生成作业单</span></button>
       <button data-p="zero"><b>随便看看</b><span>从时间轴和实验室开始逛起</span></button>
     </div>
-    <p style="margin-top:16px"><button class="btn ghost" id="onboard-diagnostic">先做 12 题入门诊断，找到合适起点</button></p>`);
+    <p style="margin-top:16px"><button class="btn ghost" id="onboard-diagnostic">先做 ${DIAGNOSTIC_QUESTIONS.length} 题入门诊断，找到合适起点</button></p>`);
   document.querySelectorAll('[data-p]').forEach(btn => btn.addEventListener('click', () => {
     store.setPersona(btn.dataset.p);
     closeModal();
@@ -378,7 +379,7 @@ function viewLearn() {
   view.innerHTML = `
     <div class="crumb"><a href="#/home">首页</a> / 课程</div>
     <h1>课程：从零基础到精通</h1>
-    <p class="muted">四条主题路线覆盖历史、中学、大学与应用；L0–L3 是跨路线的能力层级。每单元六层教学：历史现场 → 生活现象 → 科学原理 → 公式推导 → 虚拟实验 → 综合挑战。</p>
+    <p class="muted">四条主题路线覆盖历史、中学、大学与应用；L0–L${MAX_LEVEL} 是跨路线的能力层级。每单元六层教学：历史现场 → 生活现象 → 科学原理 → 公式推导 → 虚拟实验 → 综合挑战。</p>
     <div class="exp-actions" style="margin:16px 0">
       <a class="btn ${diagnostic ? '' : 'primary'}" href="#/diagnostic">${diagnostic ? '查看入门诊断' : '先做入门诊断'}</a>
       ${diagnostic ? `<span class="badge gold">推荐 ${levelById(diagnostic.recommendedLevel).code} · ${levelById(diagnostic.recommendedLevel).name}</span>` : ''}
@@ -450,13 +451,13 @@ function viewDiagnostic() {
     view.innerHTML = `
       <div class="crumb"><a href="#/home">首页</a> / 入门诊断</div>
       <h1>找到你的化学起点</h1>
-      <p class="muted">12 道题，约 5 分钟。题目覆盖 L0–L3 四个层级，用于推荐起点，不是考试，也不限制你选课。</p>
+      <p class="muted">${DIAGNOSTIC_QUESTIONS.length} 道题，约 6 分钟。题目覆盖 L0–L${MAX_LEVEL} 五个层级，用于推荐起点，不是考试，也不限制你选课。</p>
       <div class="level-map diagnostic-levels">
         ${LEVELS.map(l => `<div class="level-card"><span class="level-code">${l.code}</span><b>${l.name}</b><span>3 道诊断题</span><p>${l.desc}</p></div>`).join('')}
       </div>
       <div class="panel gold">
         <h3>诊断如何推荐</h3>
-        <p>每个层级 3 题：L0–L2 答对至少 2 题，视为可以尝试下一层级；L3 答对至少 2 题，视为已展现研究与应用基础。系统从 L0 逐级检查，推荐第一个尚未稳固掌握的层级。结果会保存在本机，并随账号云同步。</p>
+        <p>每个层级 3 题：L0–L${MAX_LEVEL - 1} 答对至少 2 题，视为可以尝试下一层级；L${MAX_LEVEL} 答对至少 2 题，视为已展现自由研究基础。系统从 L0 逐级检查，推荐第一个尚未稳固掌握的层级。结果会保存在本机，并随账号云同步。</p>
         ${saved ? `<p><b>上次结果：${level.code} · ${level.name}</b>，答对 ${saved.correct}/${saved.total} 题${saved.ts ? ' · ' + new Date(saved.ts).toLocaleDateString('zh-CN') : ''}。</p>` : ''}
         <div class="exp-actions">
           <button class="btn primary" id="diag-start">${saved ? '重新诊断' : '开始诊断'}</button>
@@ -544,7 +545,7 @@ function viewDiagnostic() {
         <details class="faq-item"><summary>${i + 1}. ${q.skill} · ${q.q}</summary>
           <p><b>你的答案：</b>${q.opts[answer]}</p><p><b>正确答案：</b>${q.opts[q.a]}</p><p>${q.e}</p>
           <p><a href="#/unit/${q.unitId}">回到相关课程：${unitById(q.unitId).title} →</a></p>
-        </details>`).join('')}</div>` : '<div class="panel"><p>四个层级都展现了扎实基础，仍建议从 L3 的研究与应用课题继续挑战。</p></div>'}`;
+        </details>`).join('')}</div>` : `<div class="panel"><p>五个层级都展现了扎实基础，建议从 L${MAX_LEVEL} 的自由研究课题继续挑战。</p></div>`}`;
     view.querySelector('#diag-again').addEventListener('click', () => {
       answers = Array(DIAGNOSTIC_QUESTIONS.length).fill(null);
       index = 0;
@@ -677,8 +678,9 @@ function viewLab() {
     adv: '进阶探究'
   };
   const catOf = e => {
-    if (e.tags.includes('零基础')) return 'basic';
-    if (e.tags.includes('中学')) return 'core';
+    const level = Number.isInteger(e.min_level) ? e.min_level : 0;
+    if (level === 0) return 'basic';
+    if (level <= 2) return 'core';
     return 'adv';
   };
   const grouped = { basic: [], core: [], adv: [] };
@@ -704,6 +706,7 @@ function viewLab() {
     grid.innerHTML = `<h3 style="margin:14px 0 4px">${c === 'all' ? '全部实验' : CATS[c]}</h3><div class="grid g4">
       ${list.map(e => `<div class="card">
         ${store.state.expsVisited[e.id] ? '<span class="badge green">已打开</span>' : '<span class="badge">未探索</span>'}
+        <span class="badge blue">最低 L${e.min_level ?? 0}</span>
         <h3 style="margin-top:6px"><a href="#/exp/${e.id}">${e.title}</a></h3>
         <p>${e.oneLine}</p>
         <p style="margin-top:10px">${e.tags.map(t => `<span class="badge">${t}</span>`).join(' ')}</p>
@@ -725,13 +728,20 @@ function viewExp(id) {
   const returnStory = returnMatch ? storyById(returnMatch[1]) : null;
   const e = expById(expId);
   if (!e) { view.innerHTML = '<div class="panel">实验不存在。</div>'; return; }
-  lastContext = { exp: e.title };
+  const levelParam = String(params.get('level') || '').trim();
+  const requestedLevel = levelParam ? levelById(levelParam) : null;
+  const personaLevel = { zero: 0, middle: 1, college: 2, adult: 3, teacher: 1 }[store.state.persona] ?? 0;
+  const baseLevel = requestedLevel?.id ?? currentDiagnostic()?.recommendedLevel ?? personaLevel;
+  const minLevel = Number.isInteger(e.min_level) ? e.min_level : 0;
+  const level = effectiveLevel(baseLevel, minLevel);
+  const levelMeta = levelById(level);
+  lastContext = { exp: e.title, level, levelCode: levelMeta?.code || 'L' + level };
   const firstVisit = !store.state.expsVisited[expId];
   store.visitExp(expId);
   if (firstVisit && store.expVisitedCount() === Object.keys(EXPERIMENTS).length) achieve('exp_all');
   view.innerHTML = `
     <div class="crumb">${returnStory ? `<a href="#/story/${returnStory.id}">时代任务：${returnStory.title}</a> /` : '<a href="#/lab">虚拟实验室</a> /'} ${e.title}</div>
-    <div class="lesson-head"><h1>${e.title}</h1>${e.tags.map(t => `<span class="badge">${t}</span>`).join('')}</div>
+    <div class="lesson-head"><h1>${e.title}</h1><span class="badge blue" title="实验所需器材与控件按此层级开放">访问层级 ${levelMeta?.code || 'L' + level} · ${levelMeta?.name || ''}</span>${e.tags.map(t => `<span class="badge">${t}</span>`).join('')}</div>
     <p class="muted">${e.oneLine}</p>
     ${returnStory ? `<div class="panel gold story-return"><h3>当前时代任务</h3><p>${returnStory.mission.recordHint}</p></div>` : ''}
     <div class="safety"><h4>安全提示</h4><ul>${e.safety.map(s => `<li>${s}</li>`).join('')}</ul></div>
@@ -742,6 +752,8 @@ function viewExp(id) {
     </div>`;
   e.render(view.querySelector('#exp-mount'), {
     params,
+    level,
+    minLevel,
     record(params, results) {
       store.addNotebookRecord({ exp: e.id, title: e.title, params, results });
       store.bumpDaily('exp');
@@ -980,7 +992,7 @@ function viewGlossary() {
       openModal(`<h3>${d.name} · ${d.en}${d.alias && d.alias.length ? '（' + d.alias.join('/') + '）' : ''}</h3>
         <p>${(d.typical_uses || []).map(x => `<span class="badge">${x}</span>`).join(' ')}</p>
         ${d.notes ? '<p><b>规范要点</b>：' + d.notes + '</p>' : ''}
-        <p class="muted">安全等级 ${d.safety_level || 1} / 3 · 建议学段 L${d.grade_level ?? 0}–L3</p>
+        <p class="muted">安全等级 ${d.safety_level || 1} / 3 · 工作台解锁 L${d.min_level ?? 0} · 可探索至 L${MAX_LEVEL}</p>
         <p style="margin-top:10px"><button class="btn small" onclick="document.getElementById('modal-root').innerHTML='';location.hash='#/glossary'">关闭</button></p>`);
       body.innerHTML = ''; renderApp();
     }));

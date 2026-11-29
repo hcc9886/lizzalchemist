@@ -47,7 +47,7 @@ const CATS = {
 let raf = null, state = null;
 
 export default {
-  id: 'ptable', title: '交互式元素周期表', oneLine: '点击元素看详情，玩"速找元素"——在 60 秒内凭位置和名称找出 5 个元素。',
+  id: 'ptable', title: '交互式元素周期表', min_level: 1, oneLine: '点击元素看详情，玩"速找元素"——在 60 秒内凭位置和名称找出 5 个元素。',
   tags: ['中学', '周期律', '游戏'],
   safety: ['虚拟实验无危险。部分元素（铍、白磷、汞等）现实中剧毒，切勿模仿化学史上的"亲自尝"。'],
   render(root, ctx) {

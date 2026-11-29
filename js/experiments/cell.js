@@ -16,7 +16,7 @@ const ELECTROLYTES = {
 let raf = null, state = null;
 
 export default {
-  id: 'cell', title: '原电池', oneLine: '把两种金属插入电解液：电子怎么流、灯泡亮不亮、电压多大。电极可以直接拖拽更换。',
+  id: 'cell', title: '原电池', min_level: 2, oneLine: '把两种金属插入电解液：电子怎么流、灯泡亮不亮、电压多大。电极可以直接拖拽更换。',
   tags: ['中学', '电化学', '氧化还原'],
   safety: ['虚拟实验无危险。现实中稀酸与盐溶液操作要戴护目镜，废液须分类回收。'],
   render(root, ctx) {

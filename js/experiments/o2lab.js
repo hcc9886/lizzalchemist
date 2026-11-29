@@ -46,7 +46,7 @@ const STEPS = [
 ];
 
 export default {
-  id: 'o2lab', title: '制氧气工作台（分层引擎）', oneLine: '组装装置→查气密性→装药→预热加热→排水收集→验满→先撤导管后熄灯，红绿灯护栏全程护航。',
+  id: 'o2lab', title: '制氧气工作台（分层引擎）', min_level: 1, oneLine: '组装装置→查气密性→装药→预热加热→排水收集→验满→先撤导管后熄灯，红绿灯护栏全程护航。',
   tags: ['中学', '排水法', '制气', '红绿灯'],
   safety: ['虚拟实验无危险。现实中学实验室制氧气须在教师指导下进行，试管口不对人，加热前必查气密性。', '高锰酸钾是强氧化剂：远离可燃物，不与浓硫酸/有机物接触。'],
   render(root, ctx) {
@@ -108,8 +108,8 @@ export default {
     const $ = id => root.querySelector('#' + id);
     const cv = $('o-canvas');
 
-    bench = new Workbench(cv, { trayY: 412 });
-    bench.setTray([
+    bench = new Workbench(cv, { trayY: 412, level: ctx.level });
+    const tray = [
       { key: 'clamp', label: '铁夹' },
       { key: 'test_tube_20', label: '试管' },
       { key: 'stopper_tube', label: '塞+导管' },
@@ -120,7 +120,8 @@ export default {
       { key: 'spoon', label: '药匙' },
       { key: 'cotton', label: '棉花' },
       { key: 'splint_fire', label: '火星木条' }
-    ]);
+    ];
+    bench.setTray(tray, { level: ctx.level, required: tray.map(item => item.key) });
 
     // 预置：铁架台 + 高锰酸钾瓶
     const stand = bench.add('iron_stand', 120, 320, { locked: true });

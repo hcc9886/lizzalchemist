@@ -7,7 +7,7 @@ let raf = null, state = null;
 const fEq = x => ALPHA * x / (1 + (ALPHA - 1) * x);
 
 export default {
-  id: 'distill', title: '蒸馏与分馏', oneLine: '利用沸点差分离乙醇和水：加热汽化、分馏柱增浓、冷凝收集，看你能得到多纯的乙醇。',
+  id: 'distill', title: '蒸馏与分馏', min_level: 2, oneLine: '利用沸点差分离乙醇和水：加热汽化、分馏柱增浓、冷凝收集，看你能得到多纯的乙醇。',
   tags: ['中学', '分离', '沸点'],
   safety: ['虚拟实验无危险。现实中乙醇蒸气易燃，蒸馏装置必须密闭且远离明火加热源（用水浴/电热套）。'],
   render(root, ctx) {

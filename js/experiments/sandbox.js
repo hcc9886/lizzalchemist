@@ -9,6 +9,7 @@ import {
 } from '../engine/reactions.js';
 import { MORPH_REACTIONS, MORPH_BY_ID } from '../data/morphs.js';
 import { resolveEffectRules } from '../data/effect_rules.js';
+import { CONTROL_ACCESS, applyControlAccess, controlAttrs, isUnlocked } from '../data/access.js';
 
 let cleanup = null;
 const VESSEL_KINDS = new Set(['beaker', 'test_tube', 'flask_conical', 'flask_round', 'grad_cyl', 'volumetric', 'sep_funnel']);
@@ -18,8 +19,8 @@ const mixtureOf = it => it?.data?.sandbox?.contents || [];
 const nameOf = id => REAGENTS[id]?.name || id;
 
 export default {
-  id: 'sandbox', title: '沙盒混合台', oneLine: '在可平移的全息工作台上自由组装容器、倾倒与混合试剂，实时观察并解释微观反应。',
-  tags: ['零基础', '自由探索', '全息微观'],
+  id: 'sandbox', title: '沙盒混合台', min_level: 3, oneLine: '在可平移的全息工作台上自由组装容器、倾倒与混合试剂，实时观察并解释微观反应。',
+  tags: ['进阶研究', '自由探索', '全息微观'],
   safety: [
     '所有操作均为虚拟模拟。水加入浓硫酸会被安全熔断拦截，并演示飞溅风险；正确原则是酸入水、沿壁缓加、边加边搅。',
     '现实实验请佩戴护目镜。84消毒液（次氯酸钠）与洁厕灵（盐酸）混合会产生剧毒氯气，绝对禁止；不明确性质的试剂不要混。'
@@ -37,7 +38,8 @@ export default {
         { id: 'comp', name: '反应解释' }, { id: 'data', name: '数据记录' }, { id: 'safety', name: '安全' }
       ]
     });
-    const initialMorph = MORPH_BY_ID[ctx.params?.get('morph')] ? ctx.params.get('morph') : MORPH_REACTIONS[0].id;
+    const morphAllowed = isUnlocked(CONTROL_ACCESS['sandbox.morph'], ctx.level);
+    const initialMorph = morphAllowed && MORPH_BY_ID[ctx.params?.get('morph')] ? ctx.params.get('morph') : MORPH_REACTIONS[0].id;
     const state = {
       speed: 1, selected: null, discoveries: new Set(), events: [], inspect: null,
       holoVessel: null, holoReaction: null, holoMode: 'particles', morphId: initialMorph,
@@ -48,22 +50,22 @@ export default {
     root.insertAdjacentHTML('beforeend', `
       <section class="sandbox-shell">
         <div class="sandbox-toolbar">
-          <div class="sandbox-toolgroup"><span class="tool-label">时间倍率</span>
+          <div class="sandbox-toolgroup" ${controlAttrs('sandbox.time')}><span class="tool-label">时间倍率</span>
             ${[1, 4, 10].map(v => `<button class="btn small ${v === 1 ? 'primary' : 'ghost'}" data-speed="${v}">${v}×</button>`).join('')}
           </div>
-          <div class="sandbox-toolgroup"><span class="tool-label">微观演示</span>
+          <div class="sandbox-toolgroup" ${controlAttrs('sandbox.morph')}><span class="tool-label">微观演示</span>
             <select class="morph-select" id="s-morph-select" aria-label="选择原子重组反应">
               ${MORPH_REACTIONS.map(r => `<option value="${r.id}" ${r.id === state.morphId ? 'selected' : ''}>${r.title}</option>`).join('')}
             </select>
             <button class="btn small ghost" id="s-open-morph">原子重组</button>
           </div>
-          <div class="sandbox-toolgroup"><span class="tool-label">镜头</span>
+          <div class="sandbox-toolgroup" ${controlAttrs('sandbox.camera')}><span class="tool-label">镜头</span>
             <button class="btn small ghost" id="s-zoom-out" aria-label="缩小">−</button>
             <span class="zoom-readout" id="s-zoom">100%</span>
             <button class="btn small ghost" id="s-zoom-in" aria-label="放大">＋</button>
             <button class="btn small ghost" id="s-camera-reset">复位</button>
           </div>
-          <button class="btn small ghost" id="s-reset">重置工作台</button>
+          <button class="btn small ghost" id="s-reset" ${controlAttrs('sandbox.reset')}>重置工作台</button>
         </div>
         <div class="sandbox-inspector" id="s-inspector" aria-live="polite"></div>
         <div class="lab-stage sandbox-stage">
@@ -71,7 +73,7 @@ export default {
           <div class="hud hud-left sandbox-selection">
             <h4>当前容器</h4><b id="s-selected">烧杯 A</b><span id="s-selection-sub">250 mL · 空</span>
           </div>
-          <div class="hud hud-bottom sandbox-probes">
+          <div class="hud hud-bottom sandbox-probes" ${controlAttrs('sandbox.probes')}>
             <div class="data-chip"><b id="s-temp">25 ℃</b>温度</div>
             <div class="data-chip"><b id="s-vol">0 mL</b>总体积</div>
             <div class="data-chip"><b id="s-ph">—</b>pH 估算</div>
@@ -96,8 +98,8 @@ export default {
             <div class="fuse-progress"><i id="s-fuse-bar"></i></div>
           </div>
         </div>
-        <div class="sandbox-shelf-head"><b>试剂架</b><span>拖入容器，或单击加入当前容器</span></div>
-        <div class="rg-shelf sandbox-reagents" id="s-shelf">
+        <div class="sandbox-shelf-head" ${controlAttrs('sandbox.reagents')}><b>试剂架</b><span>拖入容器，或单击加入当前容器</span></div>
+        <div class="rg-shelf sandbox-reagents" id="s-shelf" ${controlAttrs('sandbox.reagents')}>
           ${Object.values(REAGENTS).map(r => `<button class="rg-card" data-k="${r.id}" type="button">
             <span class="rg-dot" style="background:${r.color}"></span>
             <span class="rg-name">${r.name}</span><span class="rg-f">${r.formula}</span>
@@ -107,22 +109,25 @@ export default {
         <div class="sandbox-actions">
           <button class="btn small ghost" id="s-dump">清空当前容器</button>
           <button class="btn small ghost" id="s-help">操作说明</button>
-          <button class="btn small" id="s-record">记录数据到实验本</button>
+          <button class="btn small" id="s-record" ${controlAttrs('sandbox.record')}>记录数据到实验本</button>
         </div>
       </section>`);
     ui.mountBottom();
+    applyControlAccess(root, ctx.level);
 
     const $ = id => root.querySelector('#' + id);
     const cv = $('s-canvas');
-    const bench = new Workbench(cv, { trayY: 452, camera: true });
+    const bench = new Workbench(cv, { trayY: 452, camera: true, level: ctx.level });
     bench.setTray([
       { key: 'beaker_100', label: '烧杯 100' }, { key: 'beaker_250', label: '烧杯 250' },
       { key: 'test_tube_20', label: '试管 20' }, { key: 'flask_conical_100', label: '锥形瓶' },
       { key: 'alcohol_lamp', label: '酒精灯' }, { key: 'asbestos_net', label: '石棉网' },
       { key: 'iron_stand', label: '铁架台' }, { key: 'clamp', label: '铁夹' },
       { key: 'glass_tube', label: '导管' }, { key: 'stopper_tube', label: '孔塞导管' },
-      { key: 'thermometer', label: '温度计' }, { key: 'ph_meter', label: 'pH 计' }
-    ]);
+      { key: 'thermometer', label: '温度计' }, { key: 'ph_meter', label: 'pH 计' },
+      { key: 'temperature_sensor', label: '温度传感器' }, { key: 'conductivity_meter', label: '电导率计' },
+      { key: 'pressure_sensor', label: '压强传感器' }
+    ], { level: ctx.level });
     const holo = createHologram($('s-holo-canvas'), () => {
       const it = state.holoVessel || state.selected;
       const data = it?.data?.sandbox;
@@ -573,7 +578,7 @@ export default {
     }
 
     seed(); updateUI();
-    if (MORPH_BY_ID[ctx.params?.get('morph')]) showMorph();
+    if (morphAllowed && MORPH_BY_ID[ctx.params?.get('morph')]) showMorph();
     frame(performance.now());
     cleanup = () => {
       cancelAnimationFrame(raf); raf = null;

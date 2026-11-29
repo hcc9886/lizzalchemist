@@ -1,6 +1,7 @@
 // 器材库（配置驱动）：三级分类树 + 器材定义 + 容量"款型"扩展 + 接口/邻接规则
 // 规模路线：首批中学核心款型（本文件 ~90 款）；架构支持持续扩到 450+（新增 def 即自动进入树/索引/图鉴）。
 // 款-not-种：如"烧杯 100 mL"是烧杯的一个款，容量数组 capacities 展开成独立 SKU。
+import { apparatusMinLevel } from './access.js';
 
 export const APPARATUS_TREE = {
   glass: { name: '玻璃仪器', children: {
@@ -21,11 +22,11 @@ export const APPARATUS_TREE = {
   } },
   measure: { name: '测量仪器', children: {
     mass: { name: '质量', items: ['balance', 'analytical_balance', 'digital_platform_balance'] },
-    temp: { name: '温度', items: ['thermometer', 'thermocouple'] },
+    temp: { name: '温度', items: ['thermometer', 'temperature_sensor', 'thermocouple'] },
     acid: { name: '酸度', items: ['ph_meter', 'ion_meter'] },
     electric: { name: '电学', items: ['ammeter', 'voltmeter', 'multimeter', 'galvanometer', 'resistance_box', 'rheostat', 'conductivity_meter', 'colorimeter'] },
     time: { name: '时间', items: ['stopwatch'] },
-    pressure: { name: '压力与真空', items: ['barometer', 'pressure_gauge', 'vacuum_gauge'] },
+    pressure: { name: '压力与真空', items: ['barometer', 'pressure_gauge', 'pressure_sensor', 'vacuum_gauge'] },
     humidity: { name: '湿度', items: ['hygrometer'] }
   } },
   gas: { name: '气体实验', children: {
@@ -62,7 +63,7 @@ export const APPARATUS_TREE = {
  */
 function I(id, type, dx, dy) { return { id, type, dx, dy }; }
 
-export const APPARATUS_DEFS = [
+const APPARATUS_LIBRARY = [
   /* ————— 玻璃仪器 · 反应容器 ————— */
   {
     id: 'test_tube', name: '试管', en: 'Test tube', alias: ['小试管'], kind: 'test_tube',
@@ -390,6 +391,15 @@ export const APPARATUS_DEFS = [
     safety_level: 1, grade_level: 1,
     typical_uses: ['测温（蒸馏时水银球对支管口）'],
     notes: '不能当搅拌棒，不能测超量程温度。'
+  },
+  {
+    id: 'temperature_sensor', name: '温度传感器', en: 'Temperature sensor', kind: 'thermometer',
+    category: ['measure', 'temp'], w: 34, h: 72,
+    interfaces: [I('probe', 'side', 0, 30)],
+    allowed_neighbors: ['beaker', 'test_tube', 'flask_conical'],
+    safety_level: 1, grade_level: 2, min_level: 2,
+    typical_uses: ['连续记录温度随时间变化', '绘制升温与冷却曲线'],
+    notes: '探头量程与介质必须匹配；玻璃或金属探头不可碰容器底，数据线避免接触热源。'
   },
   {
     id: 'ph_meter', name: 'pH 计', en: 'pH meter', kind: 'ph_meter',
@@ -990,7 +1000,7 @@ export const APPARATUS_DEFS = [
     category: ['measure', 'electric'], w: 66, h: 68,
     interfaces: [],
     allowed_neighbors: ['beaker'],
-    safety_level: 1, grade_level: 2,
+    safety_level: 1, grade_level: 2, min_level: 2,
     typical_uses: ['比较溶液导电能力', '监测离子浓度变化'],
     notes: '电极需用待测液润洗，并控制温度；测后清洗电极。'
   },
@@ -1020,6 +1030,15 @@ export const APPARATUS_DEFS = [
     safety_level: 1, grade_level: 2,
     typical_uses: ['监测体系压强', '减压蒸馏与气路安全'],
     notes: '量程必须覆盖预期压强；连接处应密封并避免玻璃接头受力。'
+  },
+  {
+    id: 'pressure_sensor', name: '压强传感器', en: 'Pressure sensor', kind: 'meter',
+    category: ['measure', 'pressure'], w: 58, h: 64,
+    interfaces: [I('port', 'side', 0, 26)],
+    allowed_neighbors: ['rubber_tube', 'glass_tube', 'gas_syringe'],
+    safety_level: 1, grade_level: 2, min_level: 2,
+    typical_uses: ['连续记录气体压强变化', '验证压强与体积、温度的关系'],
+    notes: '不得超过额定压强；连接气路必须密封，玻璃接口不可承受侧向拉力。'
   },
   {
     id: 'vacuum_gauge', name: '真空表', en: 'Vacuum gauge', kind: 'meter',
@@ -1377,14 +1396,19 @@ export const APPARATUS_DEFS = [
   }
 ];
 
+export const APPARATUS_DEFS = APPARATUS_LIBRARY.map(def => ({
+  ...def,
+  min_level: apparatusMinLevel(def)
+}));
+
 /* ————— 款型扩展：capacities 展开为独立 SKU ————— */
 function expand() {
   const index = {};
   for (const d of APPARATUS_DEFS) {
-    index[d.id] = { def: d, cap: 0, id: d.id, label: d.name };
+    index[d.id] = { def: d, cap: 0, id: d.id, label: d.name, min_level: d.min_level };
     if (d.capacities) {
       d.capacities.forEach(c => {
-        index[d.id + '_' + c] = { def: d, cap: c, id: d.id + '_' + c, label: d.name + ' ' + c + ' mL' };
+        index[d.id + '_' + c] = { def: d, cap: c, id: d.id + '_' + c, label: d.name + ' ' + c + ' mL', min_level: d.min_level };
       });
     }
   }

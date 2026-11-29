@@ -4,7 +4,7 @@ import { createKit, drag, hotspot } from '../expkit.js';
 let raf = null, state = null;
 
 export default {
-  id: 'rate', title: '反应速率与催化剂', oneLine: 'A + B → AB。直接在烧杯上拖动调温、调浓度、加粉末与催化剂，看紫色产物生成速度。',
+  id: 'rate', title: '反应速率与催化剂', min_level: 1, oneLine: 'A + B → AB。直接在烧杯上拖动调温、调浓度、加粉末与催化剂，看紫色产物生成速度。',
   tags: ['中学', '动力学', '碰撞理论'],
   safety: ['虚拟实验无危险。现实中升温与加浓会放大放热风险，操作前必须查物质相容性。'],
   render(root, ctx) {

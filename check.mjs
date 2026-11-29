@@ -70,15 +70,28 @@ for (const id of expectedExps) {
   if (!e) { errors.push('缺少实验: ' + id); continue; }
   if (!e.title || !e.oneLine || !Array.isArray(e.safety) || !e.safety.length || typeof e.render !== 'function')
     errors.push('实验字段不完整: ' + id);
+  if (!Number.isInteger(e.min_level) || e.min_level < 0 || e.min_level > MAX_LEVEL)
+    errors.push('实验访问层级无效: ' + id);
 }
 
 // 9) 器材库（v3 配置驱动）
-import { APPARATUS_INDEX, APPARATUS_TREE, APPARATUS_COUNT } from './js/data/apparatus.js';
+import { APPARATUS_DEFS, APPARATUS_INDEX, APPARATUS_TREE, APPARATUS_COUNT } from './js/data/apparatus.js';
+import {
+  MAX_LEVEL, APPARATUS_LEVEL_OVERRIDES, CONTROL_ACCESS, normalizeLevel, minLevelOf,
+  apparatusMinLevel, isUnlocked, effectiveLevel
+} from './js/data/access.js';
 const aIds = Object.keys(APPARATUS_INDEX);
 if (new Set(aIds).size !== aIds.length) errors.push('器材 SKU ID 有重复');
+if (APPARATUS_COUNT < 198) errors.push('器材 SKU 数量不足 198: ' + APPARATUS_COUNT);
+for (const def of APPARATUS_DEFS) {
+  if (!Number.isInteger(def.min_level) || def.min_level < 0 || def.min_level > MAX_LEVEL)
+    errors.push('器材定义层级无效: ' + def.id);
+  if (apparatusMinLevel(def) !== def.min_level) errors.push('器材定义层级解析错误: ' + def.id);
+}
 for (const d of Object.values(APPARATUS_INDEX)) {
   const def = d.def;
   if (!def.name || !def.kind) errors.push('器材定义不完整: ' + d.id);
+  if (!Number.isInteger(d.min_level) || d.min_level !== def.min_level) errors.push('器材 SKU 层级不一致: ' + d.id);
   for (const itf of (def.interfaces || [])) {
     if (!itf.id || !itf.type) errors.push('器材接口不完整: ' + d.id + '/' + itf.id);
   }
@@ -93,6 +106,22 @@ for (const [k1, v1] of Object.entries(APPARATUS_TREE)) {
     names.forEach(nm => { if (!APPARATUS_INDEX[nm]) errors.push(`分类树 ${k1}/${k2} 引用不存在器材: ${nm}`); });
   }
 }
+for (const [id, level] of Object.entries(APPARATUS_LEVEL_OVERRIDES)) {
+  if (!APPARATUS_DEFS.some(def => def.id === id)) errors.push('器材层级覆盖指向不存在的器材: ' + id);
+  if (!Number.isInteger(level) || level < 0 || level > MAX_LEVEL) errors.push('器材层级覆盖无效: ' + id);
+}
+for (const [id, rule] of Object.entries(CONTROL_ACCESS)) {
+  if (!rule.label || !Number.isInteger(rule.min_level) || rule.min_level < 0 || rule.min_level > MAX_LEVEL)
+    errors.push('控件访问规则无效: ' + id);
+}
+for (const id of ['temperature_sensor', 'conductivity_meter', 'pressure_sensor']) {
+  if (APPARATUS_INDEX[id]?.min_level !== 2) errors.push('定量传感器未设为 L2: ' + id);
+}
+if (APPARATUS_INDEX.funnel?.min_level !== 0 || APPARATUS_INDEX.gas_jar?.min_level !== 1) errors.push('基础器材层级覆盖错误');
+if (normalizeLevel(9) !== MAX_LEVEL || normalizeLevel(-2) !== 0 || normalizeLevel('invalid', 3) !== 3) errors.push('层级归一化错误');
+if (minLevelOf({ min_level: 1, grade_level: 4 }) !== 1 || minLevelOf({ grade_level: 2 }) !== 2) errors.push('显式层级优先级错误');
+if (!isUnlocked({ min_level: 2 }, 2) || isUnlocked({ min_level: 3 }, 2)) errors.push('器材解锁判断错误');
+if (effectiveLevel(0, 3) !== 3 || effectiveLevel(4, 1) !== 4) errors.push('实验有效层级计算错误');
 
 // 10) 化学品库（v3 详情页 schema）
 import { CHEMICALS, CHEM_COUNT, RARITY_META } from './js/data/chemicals.js';
@@ -129,9 +158,9 @@ for (const g of [identifyApparatus, identifyChem, quantQuiz]) {
   }
 }
 
-// 12) L0–L3 分层与入门诊断
+// 12) L0–L4 分层与入门诊断
 import { DIAGNOSTIC_QUESTIONS, scoreDiagnostic } from './js/data/diagnostic.js';
-if (LEVELS.length !== 4 || LEVELS.some((l, i) => l.id !== i || !l.code || !l.name || !l.desc)) errors.push('课程层级定义不完整');
+if (LEVELS.length !== MAX_LEVEL + 1 || LEVELS.some((l, i) => l.id !== i || !l.code || !l.name || !l.desc)) errors.push('课程层级定义不完整');
 const levelIds = LEVELS.flatMap(l => l.unitIds);
 if (new Set(levelIds).size !== levelIds.length) errors.push('课程单元被重复分配到多个层级');
 if (levelIds.length !== ALL_UNITS.length || ALL_UNITS.some(u => !levelIds.includes(u.id))) errors.push('课程层级未覆盖全部单元');
@@ -142,7 +171,7 @@ for (const l of LEVELS) {
     else if (unitLevel(id).id !== l.id) errors.push('课程层级归属错误: ' + id);
   }
 }
-if (DIAGNOSTIC_QUESTIONS.length !== 12) errors.push('入门诊断不是 12 题');
+if (DIAGNOSTIC_QUESTIONS.length !== 15) errors.push('入门诊断不是 15 题');
 if (new Set(DIAGNOSTIC_QUESTIONS.map(q => q.id)).size !== DIAGNOSTIC_QUESTIONS.length) errors.push('诊断题 ID 有重复');
 for (const l of LEVELS) {
   const qs = DIAGNOSTIC_QUESTIONS.filter(q => q.level === l.id);
@@ -159,9 +188,9 @@ for (const [i, q] of DIAGNOSTIC_QUESTIONS.entries()) {
 }
 const rightAnswers = DIAGNOSTIC_QUESTIONS.map(q => q.a);
 const wrongAnswers = DIAGNOSTIC_QUESTIONS.map(q => (q.a + 1) % q.opts.length);
-if (scoreDiagnostic(rightAnswers).recommendedLevel !== 3) errors.push('全对诊断未推荐 L3');
+if (scoreDiagnostic(rightAnswers).recommendedLevel !== MAX_LEVEL) errors.push('全对诊断未推荐 L' + MAX_LEVEL);
 if (scoreDiagnostic(wrongAnswers).recommendedLevel !== 0) errors.push('全错诊断未推荐 L0');
-for (let target = 1; target <= 3; target++) {
+for (let target = 1; target <= MAX_LEVEL; target++) {
   const answers = wrongAnswers.slice();
   for (let level = 0; level < target; level++) {
     DIAGNOSTIC_QUESTIONS.forEach((q, i) => { if (q.level === level && answers.filter((_, j) => DIAGNOSTIC_QUESTIONS[j].level === level && answers[j] === DIAGNOSTIC_QUESTIONS[j].a).length < 2) answers[i] = q.a; });

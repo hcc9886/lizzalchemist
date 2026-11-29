@@ -41,7 +41,7 @@ function pHat(acid, cA, VA, cB, v) {
 }
 
 export default {
-  id: 'titration', title: '酸碱滴定', oneLine: '按住滴定管活塞连续滴加 NaOH，观察 pH 突跃与指示剂变色，练习终点判断。',
+  id: 'titration', title: '酸碱滴定', min_level: 2, oneLine: '按住滴定管活塞连续滴加 NaOH，观察 pH 突跃与指示剂变色，练习终点判断。',
   tags: ['中学', '分析', 'pH'],
   safety: ['虚拟实验无危险。真实滴定中酸碱溅入眼睛需立即用洗眼器冲洗15分钟。', '滴定管使用前要检查不漏液、排出尖嘴气泡。'],
   render(root, ctx) {

@@ -25,7 +25,7 @@ const SOLVENTS = { water: '水', alco: '乙醇', pet: '石油醚' };
 let raf = null, state = null;
 
 export default {
-  id: 'chromatography', title: '纸上色谱', oneLine: '让色素随展开剂"赛跑"，按 Rf 值分离并鉴定混合物成分。画布上的"？"热点藏着历史与原理。',
+  id: 'chromatography', title: '纸上色谱', min_level: 3, oneLine: '让色素随展开剂"赛跑"，按 Rf 值分离并鉴定混合物成分。画布上的"？"热点藏着历史与原理。',
   tags: ['中学', '分析', '分离'],
   safety: ['虚拟实验无危险。现实中乙醇、石油醚易燃，须远离明火并在通风橱使用。'],
   render(root, ctx) {

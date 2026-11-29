@@ -13,7 +13,7 @@ const soot = [];   // 烟尘颗粒
 const smoke = [];  // 熄灭时的烟
 
 export default {
-  id: 'combustion', title: '燃烧与火焰', oneLine: '调节氧气浓度点燃燃料，观察火焰颜色三阶段与产物变化，再亲手把它熄灭。',
+  id: 'combustion', title: '燃烧与火焰', min_level: 0, oneLine: '调节氧气浓度点燃燃料，观察火焰颜色三阶段与产物变化，再亲手把它熄灭。',
   tags: ['零基础', '氧化反应', '观察'],
   safety: ['虚拟实验无危险。现实中一氧化碳无色无味剧毒：炭火取暖必须通风，严禁在密闭房间烧炭。', '84消毒液与洁厕灵绝对不能混合（会产生氯气）。'],
   render(root, ctx) {
